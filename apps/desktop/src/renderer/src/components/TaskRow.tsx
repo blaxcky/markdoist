@@ -60,9 +60,10 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
   }, [phase]);
   const warn = view.diagnostics.some((d) => d.severity !== "info");
   const [menu, setMenu] = useState(false);
-  // Die Frist trägt Farbe und „bis“, das Planungsdatum steht grau als „ab …“ dahinter.
+  // Die Frist trägt Farbe und „bis“. Das Planungsdatum steht nur ohne Frist grau als „ab …“ da;
+  // mit Frist ist es in der Zeile überflüssig und steht im Detail (4.2).
   const due = view.due ? dueLabel(view.due, today, tz, view.overdue) : null;
-  const sch = view.scheduled ? scheduledText(view.scheduled, today, tz) : null;
+  const sch = view.scheduled && !due ? scheduledText(view.scheduled, today, tz) : null;
   const ro = view.readOnly;
   return (
     <div
@@ -103,8 +104,8 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
             )}
             {sch && (
               <span className="date sched" title={T.fields.scheduled}>
-                {due ? `· ${sch}` : sch}
-                {view.series && !due && <IconRepeat size={12} />}
+                {sch}
+                {view.series && <IconRepeat size={12} />}
               </span>
             )}
             {view.series && !due && !sch && (

@@ -281,7 +281,7 @@ test("Externe Änderung wird per Watcher erkannt (7.1)", async () => {
   await expect(row("Extern angelegt")).toBeVisible({ timeout: 5000 });
 });
 
-test("Zeile: Frist mit „bis“ und Farbe, Planungsdatum grau als „ab …“ (4.2)", async () => {
+test("Zeile: Frist mit „bis“ und Farbe, Planungsdatum grau als „ab …“ nur ohne Frist (4.2)", async () => {
   await writeFile(
     join(folder, "Papiermüll.md"),
     fm(["id: 01K7C9V3QH2T8M4N6P0R5S1PAP", "format_version: 1", "title: Papiermüll", "status: open", "inbox: false", "scheduled: 2026-10-12", "due: 2026-10-22"]),
@@ -290,10 +290,12 @@ test("Zeile: Frist mit „bis“ und Farbe, Planungsdatum grau als „ab …“ 
   await expect(paper).toBeVisible({ timeout: 5000 });
   await expect(page.getByTestId("section-1")).toContainText("Papiermüll");
   await expect(paper.locator(".date").first()).toHaveText("bis 22. Okt (10d)");
-  await expect(paper.locator(".date.sched")).toHaveText("· ab heute");
-  // Nur die Frist trägt eine Farbstufe; das Planungsdatum bleibt grau.
-  await expect(paper.locator(".date.sched")).not.toHaveClass(/tone-/);
-  await expect(row("Bettwäsche wechseln").locator(".date.sched")).toHaveText("ab heute");
+  // Mit Frist steht das Planungsdatum nicht in der Zeile, nur im Detail.
+  await expect(paper.locator(".date.sched")).toHaveCount(0);
+  // Ohne Frist steht es grau als „ab …“, ohne Farbstufe.
+  const sheets = row("Bettwäsche wechseln").locator(".date.sched");
+  await expect(sheets).toHaveText("ab heute");
+  await expect(sheets).not.toHaveClass(/tone-/);
   // Unter „Fällig“ steht die heutige Frist unverändert als „Heute“.
   await expect(row("Zahnarzttermin vereinbaren").locator(".date").first()).toHaveText("Heute");
   if (process.env.MARKDOIST_E2E_SHOT) await page.screenshot({ path: process.env.MARKDOIST_E2E_SHOT });

@@ -63,9 +63,10 @@ export function TaskRow({ view, today, tz, first = true, last = true, showInbox 
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
   const warn = view.diagnostics.some((d) => d.severity !== "info");
   const ring = prioColor(c, f.priority);
-  // Die Frist trägt Farbe und „bis“, das Planungsdatum steht grau als „ab …“ dahinter.
+  // Die Frist trägt Farbe und „bis“. Das Planungsdatum steht nur ohne Frist grau als „ab …“ da;
+  // mit Frist ist es in der Zeile überflüssig und steht im Detail (4.2).
   const due = view.due ? dueLabel(view.due, today, tz, view.overdue) : null;
-  const sch = view.scheduled ? scheduledText(view.scheduled, today, tz) : null;
+  const sch = view.scheduled && !due ? scheduledText(view.scheduled, today, tz) : null;
   const meta = !!(due || sch || view.series || warn || f.status === "in-progress" || (showInbox && inInbox(view) && !done));
   const radius = { borderTopLeftRadius: first ? 12 : 0, borderTopRightRadius: first ? 12 : 0, borderBottomLeftRadius: last ? 12 : 0, borderBottomRightRadius: last ? 12 : 0 };
   return (
@@ -143,9 +144,9 @@ export function TaskRow({ view, today, tz, first = true, last = true, showInbox 
                     </View>
                   )}
                   {sch && (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginLeft: due ? -4 : 0 }}>
-                      <Text style={{ color: c.muted, fontSize: 13 }}>{due ? `· ${sch}` : sch}</Text>
-                      {view.series && !due && <Glyph color={c.muted} size={13}>↻</Glyph>}
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                      <Text style={{ color: c.muted, fontSize: 13 }}>{sch}</Text>
+                      {view.series && <Glyph color={c.muted} size={13}>↻</Glyph>}
                     </View>
                   )}
                   {view.series && !due && !sch && <Glyph color={c.muted} size={13}>↻</Glyph>}
