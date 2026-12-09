@@ -8,6 +8,8 @@ M0–M8 sind umgesetzt und abgenommen; Version 1.0 ist veröffentlicht. Am 18.10
 
 **Umgesetzt am 28.10.2026 (M9):** Müllabfuhr mit ICS-Import (4.7), Serien mit fester Terminliste (5.7) und die kompaktere untere Leiste am Handy (4.5). Abnahmenotiz in `docs/ABNAHME.md`.
 
+**Umgesetzt am 09.12.2026:** Müllabfuhr-Frist am Vortag der Abholung; bestehende Abfuhrarten stellt der Desktop einmalig um (4.7, 5.7, Formatversion 3).
+
 **Umgesetzt am 26.11.2026:** Maustasten Zurück/Vor am Desktop (4.5).
 
 **Umgesetzt am 23.11.2026:** Diktieren bei normalen Aufgaben, in der Erfassung und im Detail: Titel genau wie erkannt, Beschreibung bereinigt (4.13).
@@ -309,6 +311,7 @@ Nicht genutzt: alle `eas-*`-Skills (kein EAS Build, Update, Hosting, Workflows o
 | `recurrence_anchor` | `calendar` \| `completion` | bei Serie | Wiederholungsart: Kalenderrhythmus oder ab Erledigung | `calendar` | [F]-Konzept, Werte [V] |
 | `recurrence_field` | `due` \| `scheduled` | bei Serie | welches Aufgabenfeld die Serie fortschreibt | `due`, wenn `due` gesetzt ist, sonst `scheduled` | [V] |
 | `recurrence_offset_days` | Ganzzahl | optional | Abstand des **anderen** Datumsfelds zum Vorkommen in Kalendertagen (negativ = davor) | fehlt es und sind beide Felder gesetzt, wird der Abstand beim Fortschreiben aus den aktuellen Werten abgeleitet (5.3) | [V] |
+| `recurrence_field_shift_days` | Ganzzahl | optional, bei Müllabfuhr-Serien `-1` | Versatz des **Bezugsfelds** zum Vorkommen in Kalendertagen (negativ = davor). Das Vorkommen K bleibt der Termin selbst, nur das Datum im Bezugsfeld ist K plus Versatz (4.7, 5.7). Verlangt `format_version: 3`. | 0: Bezugsfeld am Vorkommen | [V], Wunsch 09.12.2026 |
 | `recurrence_instance` | Vorkommensschlüssel (Datum innerhalb einer Revision) | bei laufender Serie | regulärer Termin des aktuell offenen Vorkommens; bei Ende ohne Folgetermin bleibt der letzte Schlüssel stehen. Einzelverschieben ändert ihn nicht. | Datum des Bezugsfelds, sonst erstes Regelvorkommen ab `recurrence_start`; fehlende Grundlage = Diagnose, niemals stillschweigend heute | [V] |
 | `complete_instances` | Liste von Vorkommensschlüsseln | optional | erledigte Vorkommen des aktiven Abschnitts | leer. Reihenfolge und Duplikate haben keine Bedeutung. | [F]-Prinzip |
 | `skipped_instances` | Liste von Vorkommensschlüsseln | optional | übersprungene Vorkommen. Zukünftige Einträge wirken als Ausnahmen. | leer | [F]-Prinzip |
@@ -323,7 +326,7 @@ Nicht genutzt: alle `eas-*`-Skills (kein EAS Build, Update, Hosting, Workflows o
 
 Die Feldnamen folgen deinen Vorschlägen. Dadurch mischen sie camelCase (`dateCreated`) und snake_case (`complete_instances`) [V].
 
-**Formatversion und ältere Leser [V]:** Neue Dateien erhalten `format_version: 1`. Versionslose Dateien bleiben beim Lesen und bei unabhängigen Feldänderungen unverändert; eine ausdrückliche Serienaktion übernimmt sie nach validierter Vorschau in Version 1. Eine höhere als die unterstützte Formatversion oder eine unbekannte Struktur in den Serienfeldern führt zum schreibgeschützten Anzeigen unter Probleme, auch für Body-Änderungen. Kein automatisches Downgrade. Künftige semantische Erweiterungen, etwa mehrere Vorkommen pro Tag, benötigen eine neue Formatversion und Migrationstests; sie sind nicht pauschal „ohne Formatbruch“. Dateien werden als valides UTF-8 verarbeitet; bei ungültiger Kodierung kein Schreiben. **Formatversion 2** (28.10.2026) = Version 1 plus Serien mit fester Terminliste (5.7). Nur Dateien mit `recurrence_dates` werden mit `format_version: 2` geschrieben, alle anderen bleiben bei 1. Ein App-Stand, der nur Version 1 kennt, zeigt solche Dateien schreibgeschützt, statt eine Abfuhrart beim Abhaken als Einzelaufgabe zu erledigen. Die spätere Formatdokumentation beschreibt auch die vollständige Struktur von `recurrence_archive` aus 5.1.
+**Formatversion und ältere Leser [V]:** Neue Dateien erhalten `format_version: 1`. Versionslose Dateien bleiben beim Lesen und bei unabhängigen Feldänderungen unverändert; eine ausdrückliche Serienaktion übernimmt sie nach validierter Vorschau in Version 1. Eine höhere als die unterstützte Formatversion oder eine unbekannte Struktur in den Serienfeldern führt zum schreibgeschützten Anzeigen unter Probleme, auch für Body-Änderungen. Kein automatisches Downgrade. Künftige semantische Erweiterungen, etwa mehrere Vorkommen pro Tag, benötigen eine neue Formatversion und Migrationstests; sie sind nicht pauschal „ohne Formatbruch“. Dateien werden als valides UTF-8 verarbeitet; bei ungültiger Kodierung kein Schreiben. **Formatversion 2** (28.10.2026) = Version 1 plus Serien mit fester Terminliste (5.7). Nur Dateien mit `recurrence_dates` werden mit `format_version: 2` geschrieben, alle anderen bleiben bei 1. Ein App-Stand, der nur Version 1 kennt, zeigt solche Dateien schreibgeschützt, statt eine Abfuhrart beim Abhaken als Einzelaufgabe zu erledigen. **Formatversion 3** (09.12.2026) = Version 2 plus `recurrence_field_shift_days`; nur Dateien mit diesem Feld tragen 3. Ein Stand, der nur Version 2 kennt, zeigt sie schreibgeschützt, statt die Müllabfuhr-Frist beim Abhaken wieder auf den Abholtag zu legen. Die spätere Formatdokumentation beschreibt auch die vollständige Struktur von `recurrence_archive` aus 5.1.
 
 Schreibweise beim Neuanlegen [V]:
 - Reihenfolge der Felder: id, format_version, title, status, priority, inbox, due, scheduled, recurrence…, complete_instances, skipped_instances, last_completed_at, dateCreated, dateModified, completedDate. Bei fester Terminliste steht `recurrence_dates` an Stelle von `recurrence`, `waste_type` folgt auf `recurrence_instance` (5.7).
@@ -602,9 +605,10 @@ Entscheidungen vom 26.10.2026 (`.fragen/2026-10-26-2303-listen.md`) [F]; Umsetzu
 
 Entscheidungen vom 28.10.2026 (`.fragen/2026-10-28-1849-muellabfuhr.md`) [F]; Umsetzung [V].
 
-- **Zweck:** Die Abholtermine kommen einmal im Jahr als ICS-Datei. Jeder Abholtag soll an diesem Tag fällig sein und eine Woche vorher als geplant in Heute stehen, damit man sich rechtzeitig darum kümmert.
-- **Modell [F]:** je Abfuhrart eine Aufgabe mit einer Serie aus fester Terminliste (5.7): Kalenderart, Bezugsfeld `due`, `recurrence_offset_days: -7` (Vorlauf), also `scheduled` = Abholtag − 7. Dazu `inbox: false`, `priority: none` und das Kennzeichen `waste_type`. Ein Abholtag ist ein Vorkommen. Abhaken erledigt das Vorkommen, danach rückt der nächste Termin nach. Ein verstrichener, nicht abgehakter Termin bleibt überfällig (5.2); wird er später abgehakt, springt die Serie auf den nächsten Termin nach dem Aktionstag.
-- **In den normalen Ansichten** verhalten sich Müllabfuhr-Serien wie jede Serie: am Abholtag unter Fällig (mit „ab …“ als Zusatz), in den sieben Tagen davor unter Geplant, am ersten Tag als „Heute eingeplant“, danach als „Früher eingeplant“. Je Abfuhrart steht nur das aktuelle Vorkommen in Heute und Alle offenen; Erledigt zeigt die Abholungen unter „Erledigte Vorkommen“. Suche, Filter („Wiederholung: Kalender“) und Probleme gelten unverändert. Die Zeile trägt ein kleines Tonnensymbol.
+- **Zweck:** Die Abholtermine kommen einmal im Jahr als ICS-Datei. Jeder Abholtag soll **am Vortag** fällig sein und eine Woche vor der Abholung als geplant in Heute stehen, damit man sich rechtzeitig darum kümmert. [Wunsch 09.12.2026: Die Tonnen stehen am Vorabend draußen; am Abholtag selbst schafft man es kaum noch. Vorher war die Frist am Abholtag.]
+- **Modell [F]:** je Abfuhrart eine Aufgabe mit einer Serie aus fester Terminliste (5.7): Kalenderart, Bezugsfeld `due`, `recurrence_field_shift_days: -1` (Frist = Abholtag − 1), `recurrence_offset_days: -7` (Vorlauf), also `scheduled` = Abholtag − 7. Dazu `inbox: false`, `priority: none` und das Kennzeichen `waste_type`. Die Terminliste, das Vorkommen K und die Anzeige der Abholtage („Fr 13.11.“) bleiben die Termine aus dem Kalender; nur die Frist liegt einen Tag davor.
+- **Umstellung bestehender Abfuhrarten [V, 09.12.2026]:** Müllabfuhr-Serien ohne `recurrence_field_shift_days` (vor dem 09.12.2026 angelegt) stellt der Desktop nach dem Einlesen einmalig um: Feld setzen, `format_version: 3`, und eine Frist, die am aktuellen Abholtag liegt, auf den Vortag legen. Eine einzeln verschobene Frist bleibt stehen; `scheduled`, Terminliste und Historie bleiben unverändert. Jede Datei ist ein eigener Schreibvorgang mit Verlaufseintrag „Müllabfuhr: Frist am Vortag“. Nur der Desktop stellt um (wie er auch importiert), damit nicht zwei Geräte dieselben Dateien gleichzeitig schreiben; bis dahin zeigt das Handy die alte Frist. Eine Serie mit gespeichertem Versatz, auch einem anderen Wert, bleibt unberührt. Ein Abholtag ist ein Vorkommen. Abhaken erledigt das Vorkommen, danach rückt der nächste Termin nach. Ein verstrichener, nicht abgehakter Termin bleibt überfällig (5.2); wird er später abgehakt, springt die Serie auf den nächsten Termin nach dem Aktionstag.
+- **In den normalen Ansichten** verhalten sich Müllabfuhr-Serien wie jede Serie: am Vortag der Abholung unter Fällig (mit „ab …“ als Zusatz), am Abholtag selbst überfällig, in den Tagen davor unter Geplant, am ersten Tag als „Heute eingeplant“, danach als „Früher eingeplant“. Je Abfuhrart steht nur das aktuelle Vorkommen in Heute und Alle offenen; Erledigt zeigt die Abholungen unter „Erledigte Vorkommen“. Suche, Filter („Wiederholung: Kalender“) und Probleme gelten unverändert. Die Zeile trägt ein kleines Tonnensymbol.
 - **Übersicht „Müllabfuhr“:** eine Zeile je Abfuhrart mit Titel, nächstem Termin („Fr 13.11.“) und Zahl der restlichen Termine, nach dem nächsten Termin sortiert. Arten ohne weiteren Termin stehen unten mit „Keine Termine mehr“; am Desktop mit dem Hinweis auf den Import. Ohne Müllabfuhr-Serie zeigt der Desktop einen leeren Zustand mit dem Importknopf.
 - **Ansicht einer Abfuhrart:**
   - Oben das aktuelle Vorkommen als normale Aufgabenzeile: abhaken, wischen, Detail öffnen.
@@ -879,8 +883,8 @@ Damit gilt: **„noch fünfmal“ = fünf weitere Vorkommen des neuen Abschnitts
 
 ### 5.3 Fortschreiben der Datumsfelder [V]
 
-1. Das Bezugsfeld erhält den neuen Schlüssel und gegebenenfalls die Uhrzeit aus `recurrence_start`.
-2. Ist das andere Datumsfeld gesetzt, wird sein Abstand übernommen: ausdrücklich gespeichertes `recurrence_offset_days`, sonst Differenz der Datumsanteile beider aktuellen Felder. Die Uhrzeit des anderen Felds bleibt erhalten.
+1. Das Bezugsfeld erhält den neuen Schlüssel und gegebenenfalls die Uhrzeit aus `recurrence_start`, verschoben um `recurrence_field_shift_days`, falls gesetzt (Müllabfuhr: Frist am Vortag, 4.7, 5.7).
+2. Ist das andere Datumsfeld gesetzt, wird sein Abstand zum Schlüssel übernommen: ausdrücklich gespeichertes `recurrence_offset_days`, sonst Differenz der Datumsanteile beider aktuellen Felder (das Bezugsfeld abzüglich des Versatzes). Die Uhrzeit des anderen Felds bleibt erhalten.
 3. Ein nicht gesetztes anderes Feld bleibt leer, auch wenn ein alter Abstand gespeichert ist. Ungültige beteiligte Datumswerte müssen vor dem Fortschreiben korrigiert werden; sie sind keine Grundlage für eine implizite Berechnung.
 
 Beim Festlegen eines Abstands im Wiederholungseditor wird er ausdrücklich gespeichert. **Vor dem ersten Einzelverschieben einer Serie mit zwei Terminen** wird ein bisher nur abgeleiteter Abstand aus den unverschobenen Werten festgehalten. Sonst könnte ein angeblich einzelnes Verschieben unabsichtlich alle Folgetermine verändern. Wechsel des Bezugsfelds verwendet denselben regulären Schlüssel, eine Vorschau und einen ausdrücklich neu bestimmten Abstand; eine verschobene Frist wird dabei nicht zur neuen Identität.
@@ -930,6 +934,7 @@ Neue Serienform vom 28.10.2026 für die Müllabfuhr (4.7). Sie folgt der Kalende
 
 - **Form:** `recurrence_dates` statt `recurrence`, eine Liste reiner Daten. Reihenfolge und Duplikate sind beim Lesen bedeutungslos; die App schreibt die Liste aufsteigend und ohne Duplikate. Die Vorkommen sind genau diese Daten. `recurrence_anchor` ist immer `calendar`; `completion` ist ungültig (Probleme). `recurrence_start` wird beim Anlegen auf den ersten Listentermin gesetzt (fehlt er, ergänzt ihn die erste Serienaktion so, Entscheidung 23.10.2026). Für die Berechnung spielt er keine Rolle und wird beim Ergänzen von Terminen nicht angepasst. Keine Serienuhrzeit.
 - **K, C, S, Revision, Archiv und stabiles Einlesen** wie bei Kalenderserien (5.1, 5.2). Ein K, das nicht in der Liste steht, ist eine Diagnose unter Probleme, keine stille Reparatur.
+- **Versatz des Bezugsfelds [V, 09.12.2026]:** `recurrence_field_shift_days` (Müllabfuhr: −1) legt das Bezugsfeld um so viele Tage neben K; K, Terminliste, C und S bleiben die Termine selbst. Das andere Feld folgt weiter K plus Abstand (5.3). Fehlt `recurrence_instance`, ist K das Bezugsfeld minus Versatz. Eine Frist, die von K plus Versatz abweicht, gilt als einzeln verschoben. Abstand ändern und Bezugsfeld wechseln behalten den Versatz; der Archiv-Snapshot (5.1) enthält ihn. Formatversion 3 (3.2).
 - **Fortschreiben:** erster Listentermin `o > max(K, Aktionstag)` mit `o ∉ C ∪ S`. Gibt es keinen, endet die Serie regulär (`status: done`, `completedDate`, K bleibt; 5.2). Das ist der Normalfall am Jahresende.
 - **Abweichungen von 5.1 und 5.4:**
   - Neue Termine anfügen oder künftige, ungelöste Termine entfernen (nur der Import, 4.7) startet **keinen** neuen Abschnitt. Eine Terminliste hat weder Raster noch Zählung, und die Schlüssel bleiben eindeutige Daten; die Historie bleibt so über die Jahre ein durchgehender Abschnitt.
@@ -940,17 +945,17 @@ Neue Serienform vom 28.10.2026 für die Müllabfuhr (4.7). Sie folgt der Kalende
 - **Umfang:** Die Liste wächst je Art um rund 15–30 Daten im Jahr. In v1 kürzt die App sie nicht automatisch.
 - **Formatversion:** Dateien mit `recurrence_dates` tragen `format_version: 2` (3.2).
 
-Beispiel (Restabfall, angelegt beim Import am 28.10.2026):
+Beispiel (Restabfall, angelegt beim Import am 28.10.2026, Stand nach der Umstellung vom 09.12.2026):
 
 ```markdown
 ---
 id: 01KAB3M6Q4X0V2N8R5T7W9Y1ZC
-format_version: 2
+format_version: 3
 title: Restmüll
 status: open
 priority: none
 inbox: false
-due: 2026-11-13
+due: 2026-11-12
 scheduled: 2026-11-06
 recurrence_dates:
   - 2026-11-13
@@ -960,6 +965,7 @@ recurrence_start: 2026-11-13
 recurrence_anchor: calendar
 recurrence_field: due
 recurrence_offset_days: -7
+recurrence_field_shift_days: -1
 recurrence_instance: 2026-11-13
 waste_type: Restabfallbehaelter 120 l
 dateCreated: 2026-10-28T19:10:00+01:00

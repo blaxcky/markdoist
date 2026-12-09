@@ -45,6 +45,9 @@ export interface Series {
   anchor: Anchor;
   field: RefField;
   offsetDays: number | null;
+  /** Versatz des Bezugsfelds zum Vorkommen in Kalendertagen (`recurrence_field_shift_days`, 0 = am
+   *  Vorkommen). Müllabfuhr: −1, die Frist liegt am Vortag der Abholung (4.7). */
+  shiftDays: number;
   instance: Temporal.PlainDate | null;
   C: Set<string>;
   S: Set<string>;
@@ -67,6 +70,7 @@ export const SERIES_FIELDS = [
   "recurrence_anchor",
   "recurrence_field",
   "recurrence_offset_days",
+  "recurrence_field_shift_days",
   "recurrence_instance",
   "complete_instances",
   "skipped_instances",
@@ -208,6 +212,13 @@ export function readSeries(task: Task): Series | null {
     else structure("recurrence_offset_days", "recurrence_offset_days ist keine Ganzzahl");
   }
 
+  let shiftDays = 0;
+  if ("recurrence_field_shift_days" in data && data.recurrence_field_shift_days !== null) {
+    const v = data.recurrence_field_shift_days;
+    if (typeof v === "number" && Number.isInteger(v)) shiftDays = v;
+    else structure("recurrence_field_shift_days", "recurrence_field_shift_days ist keine Ganzzahl");
+  }
+
   const readSet = (key: "complete_instances" | "skipped_instances"): Set<string> => {
     const out = new Set<string>();
     if (!(key in data) || data[key] === null) return out;
@@ -263,7 +274,7 @@ export function readSeries(task: Task): Series | null {
     start = { date: parse.dtstart.date, time: null };
   } else {
     const inst = parseKey(data.recurrence_instance);
-    const refDate = dateOf(task.fields[field]);
+    const refDate = dateOf(task.fields[field])?.subtract({ days: shiftDays }) ?? null;
     const created =
       typeof data.dateCreated === "string" ? parseKey(data.dateCreated.slice(0, 10)) : null;
     const d = inst ?? refDate ?? created;
@@ -276,7 +287,8 @@ export function readSeries(task: Task): Series | null {
     instance = parseKey(data.recurrence_instance);
     if (!instance) structure("recurrence_instance", "recurrence_instance ist ungültig");
   } else {
-    instance = dateOf(task.fields[field]);
+    // Das Bezugsfeld liegt um den Versatz neben dem Vorkommen.
+    instance = dateOf(task.fields[field])?.subtract({ days: shiftDays }) ?? null;
     if (!instance && rule && start) {
       const n = nextOccurrence({ rule, start: start.date, from: start.date, time: start.time });
       if (n.kind === "found") instance = n.date;
@@ -378,6 +390,7 @@ export function readSeries(task: Task): Series | null {
     anchor,
     field,
     offsetDays,
+    shiftDays,
     instance,
     C,
     S,

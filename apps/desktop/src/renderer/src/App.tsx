@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { plannedGroupTitle, sideCollections, startDevWorkAction, T, type Outcome, type Repository } from "@markdoist/app";
+import { plannedGroupTitle, sideCollections, startDevWorkAction, T, wasteShiftUpdates, type Outcome, type Repository } from "@markdoist/app";
 import {
   allOpenView,
   DEFAULT_DEV_ITEM_OPTIONS,
@@ -200,6 +200,20 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   useEffect(() => {
     void bridge().info().then((i) => setVersion(i.version));
   }, []);
+
+  // Bestehende Müllabfuhr-Serien einmalig auf die Frist am Vortag umstellen (4.7). Nur der Desktop
+  // stellt um, wie er auch importiert; so schreiben nicht zwei Geräte dieselben Dateien gleichzeitig.
+  const shiftTried = useRef(new Set<string>());
+  useEffect(() => {
+    if (state.scanning) return;
+    const todo = wasteShiftUpdates(idx).filter(({ view: v }) => !shiftTried.current.has(v.task.hash));
+    if (!todo.length) return;
+    for (const { view: v } of todo) shiftTried.current.add(v.task.hash);
+    void (async () => {
+      for (const { view: v, action } of todo)
+        await repo.performIfUnchanged(v.task.ref, v.task.hash, action, "Müllabfuhr: Frist am Vortag");
+    })();
+  }, [idx, state.scanning, repo]);
 
   const notify = useCallback((o: Outcome, label?: string) => {
     // Was im Verlauf landet, braucht keine Bestätigung; ein Hinweis der Aktion erscheint trotzdem (4.4).

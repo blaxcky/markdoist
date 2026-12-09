@@ -14,6 +14,7 @@ import {
   suggestWasteName,
   wasteImportMessage,
   wasteRows,
+  wasteShiftUpdates,
 } from "../src";
 
 const TZ = "Europe/Berlin";
@@ -145,9 +146,12 @@ describe("AK-46: Import über das Repository", () => {
 
     expect([...adapter.tasks.keys()].sort()).toEqual(["Biotonne.md", "Gelber Sack.md", "Papier.md", "Restmüll.md"]);
     const rest = adapter.tasks.get("Restmüll.md")!.text;
-    expect(rest).toMatch(/^format_version: 2$/m);
+    expect(rest).toMatch(/^format_version: 3$/m);
     expect(rest).toMatch(/^inbox: false$/m);
-    expect(rest).toMatch(/^due: 2026-11-13$/m);
+    // Frist am Vortag der Abholung, geplant eine Woche vor der Abholung (4.7).
+    expect(rest).toMatch(/^due: 2026-11-12$/m);
+    expect(rest).toMatch(/^recurrence_field_shift_days: -1$/m);
+    expect(rest).toMatch(/^recurrence_instance: 2026-11-13$/m);
     expect(rest).toMatch(/^scheduled: 2026-11-06$/m);
     expect(rest).toMatch(/^recurrence_offset_days: -7$/m);
     expect(rest).toMatch(/^waste_type: Restabfallbehaelter 120 l$/m);
@@ -163,8 +167,9 @@ describe("AK-46: Import über das Repository", () => {
       ["Restmüll", "2026-11-13"],
       ["Papier", "2026-12-03"],
     ]);
-    // Biotonne am 29.10.: geplant seit dem 22.10.
-    expect(todayView(idx, TZ).plannedEarlier.map((v) => v.task.fields.title)).toEqual(["Biotonne"]);
+    // Biotonne am 29.10.: heute (28.10.) fällig, weil die Tonne am Vorabend raus muss.
+    expect(todayView(idx, TZ).due.map((v) => v.task.fields.title)).toEqual(["Biotonne"]);
+    expect(wasteShiftUpdates(idx)).toEqual([]);
 
     // Zweiter Import derselben Datei: keine Änderung, kein Schreibvorgang.
     const writes = adapter.writes;
@@ -203,6 +208,7 @@ describe("AK-46: Import über das Repository", () => {
     expect(papier2).toMatch(/^status: open$/m);
     expect(papier2).toMatch(/^recurrence_instance: 2027-01-07$/m);
     expect(papier2).toMatch(/^scheduled: 2026-12-31$/m);
+    expect(papier2).toMatch(/^due: 2027-01-06$/m);
     expect(papier2).not.toMatch(/completedDate/);
     expect(papier2).toMatch(/complete_instances:\n {2}- 2026-12-03\n/);
   });
@@ -242,5 +248,55 @@ describe("AK-46: Import über das Repository", () => {
     // Die übrigen Arten werden übernommen.
     expect(adapter.tasks.get("Papierbehaelter.md")!.text).toMatch(/- 2027-01-07/);
     expect(readSeries(repo.getState().index.tasks.find((v) => v.task.fields.title === "Papierbehaelter")!.task)!.phase).toBe("active");
+  });
+});
+
+describe("Bestehende Müllabfuhr-Serien: Frist am Vortag (09.12.2026)", () => {
+  const OLD = [
+    "---",
+    "id: 01KAB3M6Q4X0V2N8R5T7W9Y1ZC",
+    "format_version: 2",
+    "title: Restmüll",
+    "status: open",
+    "priority: none",
+    "inbox: false",
+    "due: 2026-12-11",
+    "scheduled: 2026-12-04",
+    "recurrence_dates:",
+    "  - 2026-11-13",
+    "  - 2026-12-11",
+    "recurrence_revision: 01KAB3M6Q4Y6D8F0H2J4K6M8NP",
+    "recurrence_start: 2026-11-13",
+    "recurrence_anchor: calendar",
+    "recurrence_field: due",
+    "recurrence_offset_days: -7",
+    "recurrence_instance: 2026-12-11",
+    "waste_type: Restabfallbehaelter 120 l",
+    "complete_instances:",
+    "  - 2026-11-13",
+    "dateCreated: 2026-10-28T19:10:00+01:00",
+    "dateModified: 2026-11-13T07:00:00+01:00",
+    "---",
+    "",
+  ].join("\n");
+
+  it("einmalige Umstellung: Frist am Vortag, Abholtag bleibt, danach nichts mehr zu tun", async () => {
+    const { repo, adapter } = setup("2026-12-09T08:00");
+    adapter.external("Restmüll.md", OLD);
+    await repo.open();
+    const todo = wasteShiftUpdates(repo.getState().index);
+    expect(todo).toHaveLength(1);
+    const { view, action } = todo[0]!;
+    const out = await repo.performIfUnchanged(view.task.ref, view.task.hash, action, "Müllabfuhr: Frist am Vortag");
+    expect(out.status).toBe("ok");
+    const text = adapter.tasks.get("Restmüll.md")!.text;
+    expect(text).toMatch(/^due: 2026-12-10$/m);
+    expect(text).toMatch(/^scheduled: 2026-12-04$/m);
+    expect(text).toMatch(/^recurrence_instance: 2026-12-11$/m);
+    expect(text).toMatch(/^format_version: 3$/m);
+    expect(text).toMatch(/recurrence_dates:\n {2}- 2026-11-13\n {2}- 2026-12-11\n/);
+    const idx = repo.getState().index;
+    expect(wasteShiftUpdates(idx)).toEqual([]);
+    expect(wasteView(idx)[0]!.next?.toString()).toBe("2026-12-11");
   });
 });

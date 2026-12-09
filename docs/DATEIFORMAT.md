@@ -1,4 +1,4 @@
-# Markdoist – Dateiformat (Formatversionen 1 und 2)
+# Markdoist – Dateiformat (Formatversionen 1 bis 3)
 
 Eine Aufgabe ist genau eine Markdown-Datei mit YAML-Frontmatter in der obersten Ebene des gewählten Aufgabenordners. Die Dateien sind die maßgebliche Quelle; Markdoist liest sie, ohne beim bloßen Einlesen etwas zu schreiben. Alles, was Markdoist nicht kennt, bleibt byte-genau erhalten.
 
@@ -28,7 +28,7 @@ Reihenfolge beim Neuanlegen: `id`, `format_version`, `title`, `status`, `priorit
 | Feld | Typ | Bedeutung | Lese-Standard bei Fehlen |
 |---|---|---|---|
 | `id` | ULID | stabile Identität | temporär aus der Dateireferenz; echte ULID beim ersten aktiven Schreiben |
-| `format_version` | Ganzzahl, `1` oder `2` | interpretierte Semantik; `2` nur bei Serien mit fester Terminliste (siehe unten), alle anderen Dateien werden mit `1` geschrieben | versionslose Datei, wird nicht ungefragt migriert; höher als 2 → schreibgeschützt |
+| `format_version` | Ganzzahl, `1`, `2` oder `3` | interpretierte Semantik; `3` bei Serien mit `recurrence_field_shift_days`, `2` bei Serien mit fester Terminliste (siehe unten), alle anderen Dateien werden mit `1` geschrieben | versionslose Datei, wird nicht ungefragt migriert; höher als 3 → schreibgeschützt |
 | `title` | String | maßgeblicher Titel | Dateiname ohne `.md` |
 | `status` | `open` \| `in-progress` \| `done` | Zustand; bei Serien `done` = Serie beendet | `open`; unbekannter Wert wird als offen gelistet und bleibt erhalten |
 | `priority` | `none` \| `low` \| `normal` \| `high` | Priorität | `none` |
@@ -116,7 +116,8 @@ Eine Serie bleibt eine Datei. Felder des **aktiven Abschnitts**:
 | `recurrence_start` | Datum oder lokale Datumszeit | Beginn des Regelrasters; eine Uhrzeit hier ist die feste Uhrzeit jedes Vorkommens |
 | `recurrence_anchor` | `calendar` \| `completion` | fester Kalenderrhythmus oder ab tatsächlicher Erledigung |
 | `recurrence_field` | `due` \| `scheduled` | Feld, das die Serie fortschreibt |
-| `recurrence_offset_days` | Ganzzahl | Abstand des anderen Datumsfelds in Kalendertagen (negativ = davor) |
+| `recurrence_offset_days` | Ganzzahl | Abstand des anderen Datumsfelds zum Vorkommen in Kalendertagen (negativ = davor) |
+| `recurrence_field_shift_days` | Ganzzahl | Versatz des Bezugsfelds zum Vorkommen in Kalendertagen (Formatversion 3); fehlt = 0, das Bezugsfeld liegt am Vorkommen. Müllabfuhr: `-1`, die Frist liegt am Vortag der Abholung |
 | `recurrence_instance` | Datum | Vorkommensschlüssel K des aktuell offenen Vorkommens; Einzelverschieben ändert ihn nicht |
 | `complete_instances` | Liste von Daten | erledigte Vorkommen (C); Reihenfolge und Duplikate bedeutungslos |
 | `skipped_instances` | Liste von Daten | übersprungene Vorkommen (S); zukünftige Einträge sind Ausnahmen |
@@ -128,7 +129,7 @@ Eine Serie bleibt eine Datei. Felder des **aktiven Abschnitts**:
 **Fortschreiben:**
 - `calendar`: erstes Regelvorkommen nach max(K, Aktionstag), das weder in C noch in S steht. `COUNT` zählt Regeltermine ab `recurrence_start`.
 - `completion`: Regel ab dem Kalendertag der Erledigung ausgewertet; erstes Vorkommen danach, das weder in C noch in S steht. Regeln ohne BY-Teile gelten als fester Abstand ab diesem Tag mit Klemmen ans Monatsende (31.10. + 1 Monat = 30.11., jeder Kandidat vom Erledigungstag aus gerechnet); Regeln mit BY-Teilen folgen rrule. `COUNT` zählt Erledigungen im aktiven Abschnitt; Skips zählen nicht.
-- Das Bezugsfeld erhält das neue Vorkommen (mit Serienuhrzeit), das andere Feld den Abstand. `inbox` bleibt unverändert. Angehakte Markdown-Checklisten werden beim Wechsel zu einem neuen offenen Vorkommen zurückgesetzt (nicht in Code-Blöcken).
+- Das Bezugsfeld erhält das neue Vorkommen (mit Serienuhrzeit), verschoben um `recurrence_field_shift_days`; das andere Feld erhält das Vorkommen plus `recurrence_offset_days`. `inbox` bleibt unverändert. Angehakte Markdown-Checklisten werden beim Wechsel zu einem neuen offenen Vorkommen zurückgesetzt (nicht in Code-Blöcken).
 - Ist kein weiteres Vorkommen möglich, wird die Serie beendet (`status: done`, `completedDate`); `recurrence_instance` bleibt stehen.
 - Fehlen in einer Fremddatei `recurrence_revision` oder `recurrence_start`, ergänzt die erste Serienaktion beide Felder mit den beim Lesen abgeleiteten Werten, damit Raster und `COUNT` danach fest verankert sind.
 
@@ -138,6 +139,8 @@ Eine Serie bleibt eine Datei. Felder des **aktiven Abschnitts**:
 - `recurrence_start` ist der erste Listentermin und spielt für die Berechnung keine Rolle.
 - Ungültig (Probleme, Serienaktionen gesperrt): `recurrence` und `recurrence_dates` zugleich, `recurrence_anchor: completion`, Einträge mit Uhrzeit oder kein gültiges Datum. Ein K außerhalb der Liste wird als Hinweis gemeldet.
 - Die Regel lässt sich nicht bearbeiten; Abstand (Vorlauf), Ausnahmen, Einzelverschieben, Serie beenden und Wiederholung entfernen gehen wie bei jeder Serie. Der Archiv-Snapshot enthält dann `recurrence_dates` statt `recurrence`.
+
+**Versatz des Bezugsfelds (Formatversion 3, seit 09.12.2026):** `recurrence_field_shift_days` legt das Bezugsfeld neben das Vorkommen. Der Vorkommensschlüssel K, `recurrence_dates`, C und S bleiben die Termine selbst (bei der Müllabfuhr die Abholtage aus dem Kalender); nur das Datum im Bezugsfeld ist K plus Versatz. Fehlt `recurrence_instance`, gilt das Bezugsfeld minus Versatz als K. Eine Frist, die von K plus Versatz abweicht, gilt als einzeln verschoben. Ältere Stände, die nur Version 2 kennen, zeigen solche Dateien schreibgeschützt, statt die Frist beim Fortschreiben wieder auf das Vorkommen zu legen.
 - Der Import ergänzt neue Termine, entfernt künftige, noch offene Termine im Zeitraum der Importdatei, die dort fehlen (verlegt), und setzt eine beendete Serie in derselben Revision fort, wenn neue künftige Termine dazukommen. Vergangene, erledigte und übersprungene Termine bleiben.
 
 **Regeländerung = neuer Abschnitt:** Eine Änderung von Regel, Start, Serienuhrzeit, Art, `COUNT` oder `UNTIL` (oder ausdrücklich „ab jetzt noch N-mal“) archiviert den aktiven Abschnitt und beginnt einen neuen mit neuer Revision und leerer Historie. Die alte Historie bleibt sichtbar und zählt nicht mit.
@@ -200,12 +203,12 @@ dateModified: 2026-10-10T10:32:00+02:00
 ```markdown
 ---
 id: 01KAB3M6Q4X0V2N8R5T7W9Y1ZC
-format_version: 2
+format_version: 3
 title: Restmüll
 status: open
 priority: none
 inbox: false
-due: 2026-11-13
+due: 2026-11-12
 scheduled: 2026-11-06
 recurrence_dates:
   - 2026-11-13
@@ -215,6 +218,7 @@ recurrence_start: 2026-11-13
 recurrence_anchor: calendar
 recurrence_field: due
 recurrence_offset_days: -7
+recurrence_field_shift_days: -1
 recurrence_instance: 2026-11-13
 waste_type: Restabfallbehaelter 120 l
 dateCreated: 2026-10-28T19:10:00+01:00

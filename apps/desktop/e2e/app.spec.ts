@@ -879,8 +879,11 @@ test("Müllabfuhr: ICS importieren, Abfuhrart öffnen, Termin überspringen, ern
   await expect(page.getByTestId("waste-row")).toHaveCount(4);
   await expect(page.getByTestId("waste-row").first()).toHaveAttribute("data-title", "Biotonne");
   const rest = await file("Restmüll.md");
-  expect(rest).toContain("format_version: 2\n");
+  expect(rest).toContain("format_version: 3\n");
   expect(rest).toContain("waste_type: Restabfallbehaelter 120 l\n");
+  // Frist am Vortag der Abholung (13.11.), geplant eine Woche vor der Abholung.
+  expect(rest).toContain("due: 2026-11-12\n");
+  expect(rest).toContain("recurrence_instance: 2026-11-13\n");
   expect(rest).toContain("scheduled: 2026-11-06\n");
   expect(rest).not.toMatch(/MUSTERWEG|BEISPIELORT/);
 
@@ -897,6 +900,7 @@ test("Müllabfuhr: ICS importieren, Abfuhrart öffnen, Termin überspringen, ern
   await page.getByTestId("datelist-lead").fill("3");
   await page.getByTestId("datelist-save").click();
   await expect.poll(() => file("Restmüll.md")).toContain("scheduled: 2026-11-10\n");
+  expect(await file("Restmüll.md")).toContain("due: 2026-11-12\n");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("waste-row")).toHaveCount(4);
 
@@ -909,6 +913,45 @@ test("Müllabfuhr: ICS importieren, Abfuhrart öffnen, Termin überspringen, ern
   await page.getByTestId("waste-import").click();
   await expect(page.getByTestId("waste-import-effect-0")).toHaveText("keine Änderung");
   await expect(page.getByTestId("waste-import-apply")).toBeDisabled();
+});
+
+test("Müllabfuhr: bestehende Abfuhrart wird einmalig auf die Frist am Vortag umgestellt (4.7)", async () => {
+  // Stand vor dem 09.12.2026: Frist am Abholtag (Fr 16.10.), Formatversion 2.
+  await writeFile(
+    join(folder, "Restmüll.md"),
+    fm([
+      "id: 01KAB3M6Q4X0V2N8R5T7W9Y1ZC",
+      "format_version: 2",
+      "title: Restmüll",
+      "status: open",
+      "priority: none",
+      "inbox: false",
+      "due: 2026-10-16",
+      "scheduled: 2026-10-09",
+      "recurrence_dates:",
+      "  - 2026-10-16",
+      "  - 2026-10-30",
+      "recurrence_revision: 01KAB3M6Q4Y6D8F0H2J4K6M8NP",
+      "recurrence_start: 2026-10-16",
+      "recurrence_anchor: calendar",
+      "recurrence_field: due",
+      "recurrence_offset_days: -7",
+      "recurrence_instance: 2026-10-16",
+      "waste_type: Restabfallbehaelter 120 l",
+      "dateCreated: 2026-10-01T19:10:00+02:00",
+      "dateModified: 2026-10-01T19:10:00+02:00",
+    ]),
+  );
+  await page.getByTestId("rescan").click();
+  await expect.poll(() => file("Restmüll.md")).toContain("due: 2026-10-15\n");
+  const text = await file("Restmüll.md");
+  expect(text).toContain("format_version: 3\n");
+  expect(text).toContain("recurrence_field_shift_days: -1\n");
+  expect(text).toContain("recurrence_instance: 2026-10-16\n");
+  expect(text).toContain("scheduled: 2026-10-09\n");
+  // Die Übersicht nennt weiter den Abholtag.
+  await page.keyboard.press("Control+7");
+  await expect(page.locator('[data-testid="waste-row"][data-title="Restmüll"]')).toContainText("16.10.");
 });
 
 // Ersatz für die Dateien des lokalen Modells (4.12)

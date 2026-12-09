@@ -32,6 +32,7 @@ import {
 import {
   BASE_FORMAT_VERSION,
   DATE_LIST_FORMAT_VERSION,
+  FIELD_SHIFT_FORMAT_VERSION,
   type DevType,
   type Priority,
   type Status,
@@ -98,6 +99,9 @@ export type TaskAction =
     }
   | { type: "changeReference"; revision: string; field: RefField; offsetDays: number | null }
   | { type: "removeRecurrence"; revision: string }
+  /** Versatz des Bezugsfelds zum Vorkommen setzen (0 entfernt ihn); ein unverschobenes Bezugsfeld
+   *  zieht mit, ein einzeln verschobenes bleibt (4.7: Müllabfuhr-Frist am Vortag). */
+  | { type: "setFieldShift"; revision: string; days: number }
   /** Importabgleich einer festen Terminliste (4.7, 5.7): `dates` sind die importierten Termine
    *  dieser Serie, `range` der Zeitraum der ganzen Importdatei (erster bis letzter Termin aller Arten;
    *  ohne Angabe der dieser Serie); `wasteType` setzt die Abfuhrart neu (Zuordnung bei geändertem Schlüssel). */
@@ -143,6 +147,7 @@ function isSeriesAction(a: TaskAction): boolean {
     "changeReference",
     "removeRecurrence",
     "mergeDates",
+    "setFieldShift",
   ].includes(a.type);
 }
 
@@ -165,8 +170,17 @@ export function planAction(task: Task, action: TaskAction, ctx: ActionContext): 
   // Echte ID beim ersten aktiven Schreiben vergeben (3.2).
   if (!task.fields.id && !("id" in plan.set)) plan.set.id = ctx.newId();
   if (isSeriesAction(action)) {
-    // Feste Terminlisten verlangen Version 2 (3.2, 5.7); nie zurückstufen.
-    const needed = series?.dates ? DATE_LIST_FORMAT_VERSION : BASE_FORMAT_VERSION;
+    // Feste Terminlisten verlangen Version 2 (3.2, 5.7), ein Versatz des Bezugsfelds Version 3 (4.7);
+    // nie zurückstufen.
+    const shifted =
+      "recurrence_field_shift_days" in plan.set
+        ? plan.set.recurrence_field_shift_days !== 0
+        : !plan.remove.includes("recurrence_field_shift_days") && !!series?.shiftDays;
+    const needed = shifted
+      ? FIELD_SHIFT_FORMAT_VERSION
+      : series?.dates
+        ? DATE_LIST_FORMAT_VERSION
+        : BASE_FORMAT_VERSION;
     const have = task.fields.formatVersion;
     if (have === null || have < needed) plan.set.format_version = needed;
   }
@@ -266,7 +280,7 @@ function inDateRange(d: Temporal.PlainDate): boolean {
  *  Nachprüfung 24.10.2026, N2). */
 function datesForInstance(
   task: Task,
-  series: Pick<Series, "field" | "offsetDays" | "start">,
+  series: Pick<Series, "field" | "offsetDays" | "start" | "shiftDays">,
   k: Temporal.PlainDate,
   explicitOffset: number | null | undefined,
   timeZone: string,
@@ -274,7 +288,11 @@ function datesForInstance(
   const set: Record<string, YamlValue> = {};
   if (!inDateRange(k)) return { set, error: OUT_OF_RANGE };
   const time = series.start?.time ?? null;
-  set[series.field] = dateValueString(k, time);
+  // Das Bezugsfeld liegt um den Versatz neben dem Vorkommen (4.7), das andere Feld bleibt am Vorkommen
+  // ausgerichtet.
+  const ref = k.add({ days: series.shiftDays });
+  if (!inDateRange(ref)) return { set, error: OUT_OF_RANGE };
+  set[series.field] = dateValueString(ref, time);
   const other: RefField = series.field === "due" ? "scheduled" : "due";
   const otherRaw = task.data[other];
   const otherSet = otherRaw !== undefined && otherRaw !== null && otherRaw !== "";
@@ -296,7 +314,7 @@ function datesForInstance(
     if (!refVal)
       return { set, error: `Ungültiges Datum in ${series.field} – bitte zuerst korrigieren` };
     // Kalendertage in der Gerätezone, damit Offset-Werte ihren lokalen Tag behalten (3.3).
-    off = datePart(refVal, timeZone).until(datePart(otherVal, timeZone), {
+    off = datePart(refVal, timeZone).subtract({ days: series.shiftDays }).until(datePart(otherVal, timeZone), {
       largestUnit: "days",
     }).days;
   }
@@ -477,7 +495,8 @@ function planSetDate(
       const otherField: RefField = series.field === "due" ? "scheduled" : "due";
       const other = task.fields[otherField];
       if (ref && other) {
-        set.recurrence_offset_days = datePart(ref, timeZone).until(datePart(other, timeZone), {
+        const k = datePart(ref, timeZone).subtract({ days: series.shiftDays });
+        set.recurrence_offset_days = k.until(datePart(other, timeZone), {
           largestUnit: "days",
         }).days;
       }
@@ -689,6 +708,22 @@ function planSeries(
       else if (series.offsetDays !== null) remove.push("recurrence_offset_days");
       return { kind: "edit", set, remove };
     }
+    case "setFieldShift": {
+      if (!Number.isInteger(action.days)) return blocked("Ungültiger Versatz");
+      const set: Record<string, YamlValue> = { ...revisionSet };
+      const remove: string[] = [];
+      if (action.days !== 0) set.recurrence_field_shift_days = action.days;
+      else remove.push("recurrence_field_shift_days");
+      // Ein einzeln verschobenes Bezugsfeld bleibt, wie es ist (5.1); sonst zieht es mit.
+      const refVal = task.fields[series.field];
+      const open = task.fields.status !== "done" && series.phase === "active";
+      if (open && K && refVal && datePart(refVal, ctx.timeZone).equals(K.add({ days: series.shiftDays }))) {
+        const ref = K.add({ days: action.days });
+        if (!inDateRange(ref)) return blocked(OUT_OF_RANGE);
+        set[series.field] = withTimeOf(ref, refVal, ctx.timeZone);
+      }
+      return { kind: "edit", set, remove };
+    }
     case "removeRecurrence": {
       const snapshot = buildSnapshot(task, series, "removed", ctx);
       const remove = SERIES_FIELDS.filter((f) => f !== "recurrence_archive" && f in task.data);
@@ -884,7 +919,7 @@ function planNewSection(
   else remove.push("skipped_instances");
   const dates = datesForInstance(
     task,
-    { field: spec.field, offsetDays: null, start: { date: k, time: chosen.time } },
+    { field: spec.field, offsetDays: null, start: { date: k, time: chosen.time }, shiftDays: series?.shiftDays ?? 0 },
     k,
     spec.offsetDays,
     ctx.timeZone,
@@ -932,6 +967,7 @@ function buildSnapshot(
   copy("recurrence_anchor", series.anchor);
   copy("recurrence_field", series.field);
   copy("recurrence_offset_days");
+  copy("recurrence_field_shift_days");
   copy("recurrence_instance", series.instance?.toString());
   snap.complete_instances = sortedKeys(series.C);
   snap.skipped_instances = sortedKeys(series.S);
@@ -1035,6 +1071,8 @@ export interface NewDateSeriesInput {
   offsetDays: number | null;
   /** Abfuhrart (4.7) */
   wasteType?: string;
+  /** Versatz der Frist zum Termin in Tagen (Müllabfuhr: −1 = Vortag, 4.7); fehlt = am Termin */
+  dueShiftDays?: number;
 }
 
 /** Text einer neuen Serie mit fester Terminliste (4.7, 5.7): Kalenderart, Bezugsfeld `due`, nicht im
@@ -1042,7 +1080,7 @@ export interface NewDateSeriesInput {
 export function newDateSeriesText(
   input: NewDateSeriesInput,
   ctx: ActionContext,
-): { id: string; text: string; instance: string } | null {
+): { id: string; text: string; instance: string; due: string } | null {
   const byKey = new Map<string, Temporal.PlainDate>();
   for (const raw of input.dates) {
     const d = parseKey(raw);
@@ -1054,17 +1092,20 @@ export function newDateSeriesText(
   if (!k) return null;
   const scheduled = input.offsetDays !== null ? k.add({ days: input.offsetDays }) : null;
   if (scheduled && !inDateRange(scheduled)) return null;
+  const shift = input.dueShiftDays ?? 0;
+  const due = k.add({ days: shift });
+  if (!inDateRange(due)) return null;
   const id = ctx.newId();
   const now = formatTimestamp(ctx.at, ctx.timeZone);
   const text = createFileText(
     [
       ["id", id],
-      ["format_version", DATE_LIST_FORMAT_VERSION],
+      ["format_version", shift ? FIELD_SHIFT_FORMAT_VERSION : DATE_LIST_FORMAT_VERSION],
       ["title", input.title.trim()],
       ["status", "open"],
       ["priority", "none"],
       ["inbox", false],
-      ["due", k.toString()],
+      ["due", due.toString()],
       ["scheduled", scheduled?.toString()],
       ["recurrence_dates", dates.map((d) => d.toString())],
       ["recurrence_revision", ctx.newId()],
@@ -1072,6 +1113,7 @@ export function newDateSeriesText(
       ["recurrence_anchor", "calendar"],
       ["recurrence_field", "due"],
       ["recurrence_offset_days", input.offsetDays ?? undefined],
+      ["recurrence_field_shift_days", shift || undefined],
       ["recurrence_instance", k.toString()],
       ["waste_type", input.wasteType],
       ["dateCreated", now],
@@ -1079,7 +1121,7 @@ export function newDateSeriesText(
     ],
     "",
   );
-  return { id, text, instance: k.toString() };
+  return { id, text, instance: k.toString(), due: due.toString() };
 }
 
 /** „Als Aufgabe übernehmen“: Frontmatter vor eine Datei ohne Frontmatter schreiben (3.1). */

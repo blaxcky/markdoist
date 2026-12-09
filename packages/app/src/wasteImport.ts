@@ -86,6 +86,24 @@ export function wasteSeries(index: Index): TaskView[] {
   return index.tasks.filter((v) => wasteTypeOf(v) !== null);
 }
 
+/** Frist der Müllabfuhr am Vortag der Abholung (4.7): Die Tonnen stehen am Vorabend draußen. Der
+ *  Abholtag selbst bleibt das Vorkommen, so wie er im Kalender steht. */
+export const WASTE_DUE_SHIFT_DAYS = -1;
+
+/** Bestehende Müllabfuhr-Serien ohne Versatz der Frist (angelegt vor dem 09.12.2026): je Serie die
+ *  Aktion, die die Frist auf den Vortag legt. Eine Serie mit gespeichertem Versatz, auch einem anderen,
+ *  bleibt unberührt; damit ist die Umstellung einmalig. */
+export function wasteShiftUpdates(index: Index): { view: TaskView; action: TaskAction }[] {
+  const out: { view: TaskView; action: TaskAction }[] = [];
+  for (const v of wasteSeries(index)) {
+    const s = v.series;
+    if (!s?.dates || s.structureError || "recurrence_field_shift_days" in v.task.data) continue;
+    if (v.readOnly) continue;
+    out.push({ view: v, action: { type: "setFieldShift", revision: s.revisionKey, days: WASTE_DUE_SHIFT_DAYS } });
+  }
+  return out;
+}
+
 function mergeAction(row: Pick<WasteRow, "group" | "target">, file: WasteFile): TaskAction | null {
   const t = row.target;
   if (!t?.series) return null;
@@ -173,6 +191,7 @@ export async function applyWasteImport(
         dates: row.group.dates,
         offsetDays: -Math.abs(offsetDays),
         wasteType: row.group.key,
+        dueShiftDays: WASTE_DUE_SHIFT_DAYS,
       });
     } else {
       const action = mergeAction(row, file);

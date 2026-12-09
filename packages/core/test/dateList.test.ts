@@ -10,6 +10,7 @@ import {
   newDateSeriesText,
   newTaskText,
   planAction,
+  previewSeriesAction,
   readSeries,
   readTaskFile,
   todayView,
@@ -171,9 +172,9 @@ describe("AK-45: Serie mit fester Terminliste", () => {
     expect(task(run(v1, complete("2026-11-13"), ctxAt("2026-11-13T09:00")).text).data.format_version).toBe(2);
     expect(task(run(base, complete("2026-11-13"), ctxAt("2026-11-13T09:00")).text).data.format_version).toBe(2);
     expect(newTaskText({ title: "Neu" }, ctxAt("2026-11-01T09:00")).text).toMatch(/format_version: 1\n/);
-    const v3 = task(base.replace("format_version: 2", "format_version: 3"));
-    expect(v3.readOnly).toBe(true);
-    expect(planAction(v3, complete("2026-11-13"), ctxAt("2026-11-13T09:00")).kind).toBe("blocked");
+    const v4 = task(base.replace("format_version: 2", "format_version: 4"));
+    expect(v4.readOnly).toBe(true);
+    expect(planAction(v4, complete("2026-11-13"), ctxAt("2026-11-13T09:00")).kind).toBe("blocked");
   });
 
   it("Diagnosen: Regel und Liste zugleich, ab Erledigung, ungültiger Eintrag, K außerhalb der Liste", () => {
@@ -306,6 +307,84 @@ describe("Importabgleich mergeDates (4.7, AK-46 im Kern)", () => {
       "recurrence_instance: 2026-11-02",
     ]);
     expect(planAction(task(rrule), merge(["2026-11-20"]), ctxAt("2026-11-01T09:00")).kind).toBe("blocked");
+  });
+});
+
+describe("Frist am Vortag der Abholung (4.7, 09.12.2026)", () => {
+  const base = restmuell(["2026-11-13", "2026-12-11"]);
+  const shift = (days = -1): TaskAction => ({ type: "setFieldShift", revision: REV, days });
+  const shifted = run(base, shift(), ctxAt("2026-11-01T09:00")).text;
+
+  it("Umstellung legt die Frist auf den Vortag, Abholtag und Planung bleiben, Formatversion 3", () => {
+    const t = task(shifted);
+    expect(t.data.due).toBe("2026-11-12");
+    expect(t.data.scheduled).toBe("2026-11-06");
+    expect(t.data.recurrence_instance).toBe("2026-11-13");
+    expect(t.data.recurrence_field_shift_days).toBe(-1);
+    expect(t.data.format_version).toBe(3);
+    expect(readSeries(t)!.phase).toBe("active");
+    expect(readSeries(t)!.diagnostics).toEqual([]);
+    // Einmalig: derselbe Schritt erneut schreibt nichts.
+    expect(planAction(t, shift(), ctxAt("2026-11-02T09:00")).kind).toBe("noop");
+  });
+
+  it("einzeln verschobene Frist bleibt bei der Umstellung stehen", () => {
+    const moved = restmuell(["2026-11-13", "2026-12-11"], [], "2026-11-13", "2026-11-10", "2026-11-06");
+    const t = task(run(moved, shift(), ctxAt("2026-11-01T09:00")).text);
+    expect(t.data.due).toBe("2026-11-10");
+    expect(t.data.recurrence_field_shift_days).toBe(-1);
+  });
+
+  it("Fortschreiben: nächste Frist am Vortag, kein Einzelverschieben, Übersicht zeigt den Abholtag", () => {
+    const pre = previewSeriesAction(task(shifted), complete("2026-11-13"), ctxAt("2026-11-12T18:00"));
+    expect(pre.shifted).toBe(false);
+    const text = run(shifted, complete("2026-11-13"), ctxAt("2026-11-12T18:00")).text;
+    const next = task(text);
+    expect(next.data.recurrence_instance).toBe("2026-12-11");
+    expect(next.data.due).toBe("2026-12-10");
+    expect(next.data.scheduled).toBe("2026-12-04");
+    const idx = buildIndex([file("Restmüll.md", text)], clockAtLocal("2026-11-13T09:00", TZ));
+    expect(wasteView(idx)[0]!.next?.toString()).toBe("2026-12-11");
+  });
+
+  it("fällig am Vortag, am Abholtag überfällig", () => {
+    expect(section(shifted, "2026-11-11T09:00")).toBe("earlier");
+    expect(section(shifted, "2026-11-12T09:00")).toBe("due");
+    const tv = todayView(buildIndex([file("Restmüll.md", shifted)], clockAtLocal("2026-11-13T09:00", TZ)), TZ);
+    expect(tv.due[0]!.overdue).toBe(true);
+  });
+
+  it("ohne recurrence_instance gilt der Tag nach der Frist als Vorkommen", () => {
+    const noKey = shifted.replace(/^recurrence_instance: .*\n/m, "");
+    expect(readSeries(task(noKey))!.instance?.toString()).toBe("2026-11-13");
+  });
+
+  it("Import-Abgleich verlegt K: Frist folgt am Vortag", () => {
+    const t = task(run(shifted, merge(["2026-11-14", "2026-12-11"], undefined, { from: "2026-11-01", to: "2026-12-31" }), ctxAt("2026-11-01T09:00")).text);
+    expect(t.data.recurrence_instance).toBe("2026-11-14");
+    expect(t.data.due).toBe("2026-11-13");
+    expect(t.data.scheduled).toBe("2026-11-07");
+  });
+
+  it("neue Abfuhrart mit Versatz: Frist am Vortag, Formatversion 3", () => {
+    const made = newDateSeriesText(
+      { title: "Restmüll", dates: ["2026-11-13", "2026-12-11"], offsetDays: -7, wasteType: "Rest", dueShiftDays: -1 },
+      ctxAt("2026-10-28T19:10"),
+    )!;
+    const t = task(made.text);
+    expect(made.due).toBe("2026-11-12");
+    expect(t.data.due).toBe("2026-11-12");
+    expect(t.data.scheduled).toBe("2026-11-06");
+    expect(t.data.recurrence_instance).toBe("2026-11-13");
+    expect(t.data.format_version).toBe(3);
+    expect(readSeries(t)!.phase).toBe("active");
+  });
+
+  it("Wiederholung entfernen archiviert den Versatz", () => {
+    const t = task(run(shifted, { type: "removeRecurrence", revision: REV }, ctxAt("2026-11-01T09:00")).text);
+    expect(t.data.recurrence_field_shift_days).toBeUndefined();
+    const snap = (t.data.recurrence_archive as Record<string, unknown>[])[0]!;
+    expect(snap.recurrence_field_shift_days).toBe(-1);
   });
 });
 

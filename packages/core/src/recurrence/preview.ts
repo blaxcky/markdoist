@@ -83,7 +83,7 @@ export function previewSeriesAction(
   if (series?.instance) {
     const refVal = task.fields[series.field];
     const refDate = refVal ? datePart(refVal, ctx.timeZone) : null;
-    shifted = refDate !== null && !refDate.equals(series.instance);
+    shifted = refDate !== null && !refDate.equals(series.instance.add({ days: series.shiftDays }));
     const k = series.instance.toString();
     const open = task.fields.status !== "done" && !series.C.has(k) && !series.S.has(k);
     const newSection = action.type === "changeRule" && "recurrence_archive" in plan.set;

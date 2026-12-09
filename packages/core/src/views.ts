@@ -80,17 +80,19 @@ function effectiveDates(
   if (s.phase === "clarify" && s.proposal) {
     const other = s.field === "due" ? "scheduled" : "due";
     const time = s.start?.time ?? null;
+    const refDate = s.proposal.add({ days: s.shiftDays });
     const ref: DateValue = time
-      ? { kind: "local", dateTime: s.proposal.toPlainDateTime(time), raw: "" }
-      : { kind: "date", date: s.proposal, raw: "" };
+      ? { kind: "local", dateTime: refDate.toPlainDateTime(time), raw: "" }
+      : { kind: "date", date: refDate, raw: "" };
     let otherVal = t.fields[other];
     const curRef = t.fields[s.field];
     if (otherVal && curRef) {
       // Abstand wie beim Fortschreiben (actions.ts, 5.3): Kalendertage in der Gerätezone.
       const off =
         s.offsetDays ??
-        datePart(curRef, timeZone).until(datePart(otherVal, timeZone), { largestUnit: "days" })
-          .days;
+        datePart(curRef, timeZone)
+          .subtract({ days: s.shiftDays })
+          .until(datePart(otherVal, timeZone), { largestUnit: "days" }).days;
       otherVal = { kind: "date", date: s.proposal.add({ days: off }), raw: "" };
     }
     return s.field === "due"
