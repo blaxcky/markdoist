@@ -1,0 +1,31 @@
+# Wischen nach links öffnet das Aktionen-Blatt mit der Frist oben (4.5). Zurück schließt es ohne Änderung.
+appId: de.markdoist.aufgaben
+---
+- runFlow: ../launch.yaml
+- tapOn:
+    id: tab-inbox
+- extendedWaitUntil:
+    notVisible: ".*wird geprüft.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+# Wie in Flow 30: Die erste Wischgeste nach dem Start kommt im Gesamtlauf teils nicht an.
+- retry:
+    maxRetries: 2
+    commands:
+      - swipe:
+          from:
+            id: "row-Zahnarzttermin vereinbaren"
+          direction: LEFT
+          duration: 250
+      - extendedWaitUntil:
+          visible:
+            id: act-due-today
+          timeout: 3000
+- assertVisible:
+    id: act-scheduled
+- back
+- assertNotVisible:
+    id: act-due-today
+- assertVisible:
+    id: "row-Zahnarzttermin vereinbaren"

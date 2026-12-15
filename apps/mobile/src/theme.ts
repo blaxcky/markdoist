@@ -42,6 +42,12 @@ export const light = {
   field: "#FBF9F7",
   recBg: "#FFF4EF",
   recBorder: "#F3D2C7",
+  // Wischen in der Aufgabenzeile: grau unter der Schwelle, darüber grün (erledigen) bzw. orange (Frist/Aktionen)
+  swipeIdle: "#B2B2B2",
+  swipeDone: "#35910A",
+  onSwipeDone: "#FFFFFF",
+  swipeSchedule: "#F3871A",
+  onSwipeSchedule: "#202020",
 };
 
 export const dark: typeof light = {
@@ -81,6 +87,11 @@ export const dark: typeof light = {
   field: "#1F1F1F",
   recBg: "#33231F",
   recBorder: "#4D312B",
+  swipeIdle: "#4A4A4A",
+  swipeDone: "#3FA314",
+  onSwipeDone: "#FFFFFF",
+  swipeSchedule: "#F3871A",
+  onSwipeSchedule: "#202020",
 };
 
 export type Theme = typeof light;
