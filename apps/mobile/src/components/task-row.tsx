@@ -1,6 +1,6 @@
 // Listenzeile mit Wischgesten (4.5): nach rechts erledigt, nach links Aktionen (Frist zuerst).
 // Die Zeile folgt dem Finger 1:1; unter der Schwelle liegt dahinter Grau, darüber Grün mit Haken bzw.
-// Orange mit Kalender. Ausgelöst wird beim Loslassen, nachdem die Zeile zurückgefedert ist.
+// Orange mit Kalender. Ausgelöst wird im Moment des Loslassens; die Zeile federt dabei zurück.
 // Gestaltung nach Vorlage: weiße Karte, runder Haken in Prioritätsfarbe, Datum mit Kalendersymbol in Farbstufe.
 import { Text, View } from "react-native";
 import { GestureDetector, Pressable as GesturePressable, usePanGesture } from "react-native-gesture-handler";
@@ -71,28 +71,29 @@ export function TaskRow({ view, today, tz, first = true, last = true, showInbox 
   const tx = useSharedValue(0);
   const armed = useSharedValue(0);
   const armedP = useSharedValue(0);
-  // Gemerkte Richtung bis zum Ende der Feder (1 = rechts, -1 = links, 0 = nichts)
-  const pending = useSharedValue(0);
   const width = useSharedValue(0);
   // Zustand hängt am phase-Prop, nicht an der Zeile: FlashList verwendet Zeilen wieder.
   useEffect(() => {
-    if (phase === "leaving")
+    if (phase === "leaving") {
+      // Die Rückfeder kann hier noch wenige dp überschwingen: bündig stellen, sonst bliebe beim
+      // Ausblenden ein Spalt neben der Zeile. Der Sprung geht im Ausblenden unter.
+      cancelAnimation(tx);
+      tx.set(0);
       fade.set(
         withTiming(0, { duration: reduced ? 0 : COMPLETE_FADE_MS, easing: EASE_OUT }, (finished) => {
           if (finished) scheduleOnRN(left);
         }),
       );
-    else fade.set(1);
-  }, [phase, view.task.ref, reduced, fade, left]);
-  // FlashList verwendet Zeilen wieder: Eine laufende Feder samt gemerkter Aktion gehört zur alten Aufgabe.
+    } else fade.set(1);
+  }, [phase, view.task.ref, reduced, fade, left, tx]);
+  // FlashList verwendet Zeilen wieder: Eine laufende Feder gehört zur alten Aufgabe.
   useEffect(() => {
-    pending.set(0);
     cancelAnimation(tx);
     cancelAnimation(armedP);
     tx.set(0);
     armed.set(0);
     armedP.set(0);
-  }, [view.task.ref, pending, tx, armed, armedP]);
+  }, [view.task.ref, tx, armed, armedP]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
   const pan = usePanGesture({
     enabled: !phase && !view.readOnly,
@@ -114,28 +115,18 @@ export function TaskRow({ view, today, tz, first = true, last = true, showInbox 
     onDeactivate: (e) => {
       "worklet";
       const dir = armed.get() && !e.canceled ? Math.sign(tx.get()) : 0;
-      pending.set(dir);
+      // Sofort auslösen: Der Haken ploppt, während die Zeile zurückfedert. Auf das Ende der Feder
+      // zu warten kostete ≈ 0,8 s, weil sie unsichtbar im Sub-Pixel-Bereich ausschwingt.
+      if (dir) scheduleOnRN(fire, dir);
       // Beim Zurückfedern ist der Streifen wieder grau, auch das Überschwingen auf der Gegenseite.
       armed.set(0);
       armedP.set(withTiming(0, { duration: 90 }));
-      if (reduced) {
-        tx.set(0);
-        pending.set(0);
-        if (dir) scheduleOnRN(fire, dir);
-        return;
-      }
-      tx.set(
-        withSpring(0, { ...SWIPE_SPRING, velocity: e.velocityX }, () => {
-          // Erst wenn die Zeile bündig liegt: Der Abhak-Ablauf blendet dann ohne durchscheinendes Grün aus.
-          const d = pending.get();
-          pending.set(0);
-          if (d) scheduleOnRN(fire, d);
-        }),
-      );
+      tx.set(reduced ? 0 : withSpring(0, { ...SWIPE_SPRING, velocity: e.velocityX }));
     },
   });
-  // Ohne Versatz und während des Abhak-Ablaufs ist die Farbschicht unsichtbar: Sie schien sonst beim Ausblenden durch.
-  const hidden = !!phase;
+  // Ohne Versatz und beim Ausblenden ist die Farbschicht unsichtbar: Sie schien sonst durch die blasser werdende Zeile.
+  // Solange der Haken nur gezeigt wird („checked“), bleibt sie stehen, die Zeile federt ja noch zurück.
+  const hidden = phase === "leaving";
   const bgStyle = useAnimatedStyle(() => {
     const x = tx.get();
     return {
