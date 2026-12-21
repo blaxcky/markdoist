@@ -13,6 +13,10 @@ interface Props {
   selected: boolean;
   /** gerade erfasst: leuchtet kurz auf */
   fresh?: boolean;
+  /** ruhige Zeile (4.5, Einstellung): Angaben rechts, Aktionen in der Zeile */
+  quiet?: boolean;
+  /** Ansicht „Heute“: Die ruhige Zeile lässt dort das Wort „Heute“ weg */
+  inToday?: boolean;
   today: Temporal.PlainDate;
   tz: string;
   /** Abhak-Ablauf: Zielzustand zeigen bzw. ausblenden und einklappen */
@@ -26,7 +30,7 @@ interface Props {
   onDelete(): void;
 }
 
-export function TaskRow({ view, selected, fresh, today, tz, phase, onLeft, onSelect, onToggle, onEdit, onFile, onDelete }: Props) {
+export function TaskRow({ view, selected, fresh, quiet, inToday, today, tz, phase, onLeft, onSelect, onToggle, onEdit, onFile, onDelete }: Props) {
   const f = view.task.fields;
   const done = f.status === "done";
   // Während des Ablaufs zeigt der Haken den Zielzustand (gesetzt bzw. beim Wiederöffnen entfernt).
@@ -67,11 +71,15 @@ export function TaskRow({ view, selected, fresh, today, tz, phase, onLeft, onSel
   // mit Frist ist es in der Zeile überflüssig und steht im Detail (4.2).
   const due = view.due ? dueLabel(view.due, today, tz, view.overdue) : null;
   const sch = view.scheduled && !due ? scheduledText(view.scheduled, today, tz) : null;
+  // „Heute“ → nichts, „Heute 14:00“ → „14:00“, „ab heute 14:00“ → „ab 14:00“
+  const short = (text: string) => (quiet && inToday ? text.replace(/^(?:Heute ?|ab heute$|(ab )heute )/, "$1") : text);
+  const dueText = due && short(due.text);
+  const schText = sch && short(sch);
   const ro = view.readOnly;
   return (
     <div
       ref={rowRef}
-      className={`row${selected ? " selected" : ""}${done ? " done" : ""}${menu ? " menu-open" : ""}${phase === "leaving" ? " leaving" : ""}${phase ? (done ? " reopening" : " completing") : ""}${fresh ? " fresh" : ""}`}
+      className={`row${quiet ? " quiet" : ""}${selected ? " selected" : ""}${done ? " done" : ""}${menu ? " menu-open" : ""}${phase === "leaving" ? " leaving" : ""}${phase ? (done ? " reopening" : " completing") : ""}${fresh ? " fresh" : ""}`}
       onClick={onSelect}
       data-testid="task-row"
       data-title={f.title}
@@ -101,16 +109,16 @@ export function TaskRow({ view, selected, fresh, today, tz, phase, onLeft, onSel
         {view.task.body.trim() && <div className="desc">{firstLine(view.task.body)}</div>}
         <div className="sub">
           <div className="meta">
-            {due && (
+            {due && (dueText || view.series) && (
               <span className={`date tone-${due.tone}`} title={T.fields.due}>
-                <IconCalendar size={12} />
-                {due.text}
+                {!quiet && <IconCalendar size={12} />}
+                {dueText}
                 {view.series && <IconRepeat size={12} />}
               </span>
             )}
-            {sch && (
+            {sch && (schText || view.series) && (
               <span className="date sched" title={T.fields.scheduled}>
-                {sch}
+                {schText}
                 {view.series && <IconRepeat size={12} />}
               </span>
             )}
@@ -134,18 +142,21 @@ export function TaskRow({ view, selected, fresh, today, tz, phase, onLeft, onSel
         </div>
       </div>
       <div className="row-actions" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn" title="Details öffnen" aria-label="Details öffnen" onClick={() => onEdit()} tabIndex={-1}>
-          <IconPencil size={24} />
-        </button>
+        {/* In der ruhigen Zeile öffnet nur der Klick auf die Zeile das Detail. */}
+        {!quiet && (
+          <button className="icon-btn" title="Details öffnen" aria-label="Details öffnen" onClick={() => onEdit()} tabIndex={-1}>
+            <IconPencil size={24} />
+          </button>
+        )}
         <button className="icon-btn" title="Frist setzen" aria-label="Frist setzen" onClick={() => onEdit("due")} disabled={ro} tabIndex={-1}>
-          <IconCalendar size={24} />
+          <IconCalendar size={quiet ? 18 : 24} />
         </button>
         <button className="icon-btn" title="Notiz öffnen" aria-label="Notiz öffnen" onClick={() => onEdit("note")} tabIndex={-1}>
-          <IconComment size={24} />
+          <IconComment size={quiet ? 18 : 24} />
         </button>
         <span className="menu-anchor">
           <button className="icon-btn" title="Weitere Aktionen" aria-label="Weitere Aktionen" onClick={() => setMenu((m) => !m)} data-menu-anchor tabIndex={-1}>
-            <IconDots size={24} />
+            <IconDots size={quiet ? 18 : 24} />
           </button>
           {menu && (
             <Menu label="Aufgabenaktionen" onClose={() => setMenu(false)}>

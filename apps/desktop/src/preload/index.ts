@@ -16,7 +16,7 @@ const methods = [
 
 contextBridge.exposeInMainWorld("markdoist", {
   info: call("app:info"),
-  settings: { get: call("settings:get"), setTheme: call("settings:theme") },
+  settings: { get: call("settings:get"), setTheme: call("settings:theme"), setQuietRows: call("settings:quiet-rows") },
   folder: { choose: call("folder:choose"), set: call("folder:set") },
   ics: { choose: call("ics:choose") },
   openExternal: call("open:external"),

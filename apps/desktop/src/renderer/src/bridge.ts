@@ -4,6 +4,8 @@ import { DictationError, type ApiProvider, type LocalModelState, type DictationC
 export interface Settings {
   folder: string | null;
   theme: "system" | "light" | "dark";
+  /** ruhige Aufgabenzeile (4.5); fehlt = aus */
+  quietRows?: boolean;
 }
 
 /** Diktieren (4.9, 4.12); die Schlüssel selbst bleiben im Main-Prozess */
@@ -19,7 +21,7 @@ export interface DictationStatus {
 
 interface Bridge {
   info(): Promise<{ version: string }>;
-  settings: { get(): Promise<Settings>; setTheme(t: Settings["theme"]): Promise<Settings> };
+  settings: { get(): Promise<Settings>; setTheme(t: Settings["theme"]): Promise<Settings>; setQuietRows(on: boolean): Promise<Settings> };
   folder: { choose(): Promise<Settings>; set(folder: string): Promise<Settings> };
   /** ICS-Datei wählen und lesen (Müllabfuhr-Import, 4.7); null = abgebrochen */
   ics: { choose(): Promise<{ name: string; text?: string; error?: string } | null> };

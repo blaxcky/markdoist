@@ -925,6 +925,63 @@ button:disabled {
   height: 28px;
   color: var(--fg-faint);
 }
+/* Ruhige Zeile (4.5, Einstellung): runde Fläche statt Trennlinien, Angaben rechts, beim Überfahren springt nichts */
+.row.quiet {
+  --row-bg: var(--bg);
+  margin: 0 -12px;
+  padding: 9px 12px;
+  border-bottom: none;
+  border-radius: 10px;
+  transition: background-color var(--fast);
+}
+.row.quiet:hover,
+.row.quiet.menu-open {
+  /* deckend, damit der Verlauf hinter den Aktionen den Text verdeckt */
+  --row-bg: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  background: var(--row-bg);
+}
+.row.quiet.selected {
+  --row-bg: var(--bg-sel);
+  background: var(--row-bg);
+  box-shadow: none;
+  transition: none;
+}
+.row.quiet.fresh {
+  animation-name: row-fresh-quiet;
+}
+@keyframes row-fresh-quiet {
+  from {
+    background: var(--bg-active);
+  }
+}
+.row.quiet .main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.row.quiet .title,
+.row.quiet .desc {
+  grid-column: 1;
+  padding-right: 0;
+}
+.row.quiet .sub {
+  grid-area: 1 / 2;
+  margin-top: 0;
+  min-height: 21px;
+  line-height: 21px;
+  white-space: nowrap;
+}
+.row.quiet .row-actions {
+  top: 5px;
+  right: 6px;
+  padding-left: 44px;
+  background: linear-gradient(90deg, transparent, var(--row-bg) 40px);
+  transition: opacity var(--fast);
+}
+.row.quiet .row-actions .icon-btn {
+  width: 30px;
+  color: var(--fg-muted);
+}
 .add-inline {
   display: flex;
   align-items: center;
@@ -1047,6 +1104,33 @@ button:disabled {
   border-radius: 5px;
   background: var(--bg);
   padding: 2px 4px;
+}
+.switch {
+  appearance: none;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--fg-faint);
+  cursor: pointer;
+  transition: background-color var(--fast);
+}
+.switch::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform var(--base) var(--ease-out);
+}
+.switch:checked {
+  background: var(--accent);
+}
+.switch:checked::before {
+  transform: translateX(14px);
 }
 .menu-info {
   display: flex;

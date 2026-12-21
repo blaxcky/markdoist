@@ -158,6 +158,11 @@ function registerIpc() {
     await saveSettings(dataDir, settings);
     return publicSettings();
   });
+  ipcMain.handle("settings:quiet-rows", async (_e, on: unknown) => {
+    settings = { ...settings, quietRows: on === true };
+    await saveSettings(dataDir, settings);
+    return publicSettings();
+  });
   ipcMain.handle("folder:choose", async () => {
     const r = await dialog.showOpenDialog(win!, {
       title: "Aufgabenordner wählen",

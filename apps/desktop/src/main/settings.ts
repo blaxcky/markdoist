@@ -80,6 +80,8 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   /** Zoomfaktor des Fensters, 1 = 100 % */
   zoom: number;
+  /** ruhige Aufgabenzeile (4.5); fehlt = aus */
+  quietRows?: boolean;
   /** Diktieren (4.9): Schlüssel verschlüsselt, Modelle; geht nie an den Renderer */
   dictation?: StoredDictation;
 }

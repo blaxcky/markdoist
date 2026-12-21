@@ -1459,6 +1459,35 @@ test("Listen: Checkliste aus Text einfügen, ein Rückgängig, Fehler behält de
   }
 });
 
+test("Ruhige Aufgabenzeile: aus als Standard, umschaltbar, beim Überfahren springt nichts (4.5)", async () => {
+  const task = row("Zahnarzttermin vereinbaren");
+  const saved = async () => JSON.parse(await readFile(join(base, "data", "settings.json"), "utf8").catch(() => "{}")).quietRows;
+  await expect(task).not.toHaveClass(/quiet/);
+  await expect(task.locator(".date")).toHaveText("Heute");
+  await page.getByTestId("user-menu").click();
+  await page.getByTestId("quiet-rows").click();
+  await expect(task).toHaveClass(/quiet/);
+  await expect.poll(saved).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(task.locator(".date")).toHaveCount(0);
+  // Langer Titel: Höhe bleibt beim Überfahren gleich, die Aktionen liegen innerhalb der Zeile.
+  await task.locator(".strike").evaluate((el) => (el.textContent = "Langer Titel mit vielen Wörtern ".repeat(9)));
+  const before = (await task.boundingBox())!;
+  await task.hover();
+  const actions = task.locator(".row-actions");
+  await expect(actions).toHaveCSS("opacity", "1");
+  const after = (await task.boundingBox())!;
+  const box = (await actions.boundingBox())!;
+  expect(after.height).toBe(before.height);
+  expect(box.x + box.width).toBeLessThanOrEqual(after.x + after.width);
+  await page.keyboard.press("Control+4");
+  await expect(task.locator(".date")).toHaveText("Heute");
+  await page.getByTestId("user-menu").click();
+  await page.getByTestId("quiet-rows").click();
+  await expect(task).not.toHaveClass(/quiet/);
+  await expect.poll(saved).toBe(false);
+});
+
 test("Ansicht mit Ctrl+Plus vergrößern, Größe bleibt nach Neustart (4.5)", async () => {
   // Tasten über den Main-Prozess: Playwright-Tastendrücke erreichen before-input-event nicht.
   const press = (keyCode: string) =>

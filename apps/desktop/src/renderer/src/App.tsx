@@ -639,6 +639,20 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                     <option value="dark">Dunkel</option>
                   </select>
                 </label>
+                <label className="menu-row">
+                  <span className="menu-icon">
+                    <IconTasks size={20} />
+                  </span>
+                  <span className="menu-label">Ruhige Aufgabenzeile</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    checked={!!settings.quietRows}
+                    onChange={(e) => void bridge().settings.setQuietRows(e.target.checked).then(setSettings)}
+                    data-testid="quiet-rows"
+                  />
+                </label>
                 <MenuItem icon={<IconMic size={20} />} onClick={() => (setUserMenu(false), setDictSettings(true))} testId="menu-dictation">
                   {T.dictation.section} …
                 </MenuItem>
@@ -973,6 +987,8 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                           view={v}
                           selected={v.task.ref === selected}
                           fresh={v.task.ref === fresh}
+                          quiet={!!settings.quietRows}
+                          inToday={view === "today" && !query}
                           today={idx.today}
                           tz={tz}
                           phase={completion.phase(v.task.ref)}
