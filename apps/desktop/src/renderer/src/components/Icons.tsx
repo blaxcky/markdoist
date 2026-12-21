@@ -206,11 +206,6 @@ export const IconTasks = (p: P) => (
     <path d="M9.2 12.1l1.9 1.9 3.8-4" />
   </Svg>
 );
-export const IconDescription = (p: P) => (
-  <Svg {...p}>
-    <path d="M6 8h12M6 12h12M6 16h7" />
-  </Svg>
-);
 export const IconStatus = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="7" />

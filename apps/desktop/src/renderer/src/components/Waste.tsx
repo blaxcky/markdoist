@@ -31,6 +31,7 @@ import { useDialog } from "../dialog";
 import { clock } from "../repo";
 import { Menu, MenuItem } from "./Menu";
 import { IconBin, IconChevronDown, IconDots, IconSkip, IconUndo } from "./Icons";
+import { ModalBack } from "../motion";
 
 export function WasteOverview({ idx, onOpen, onImport }: { idx: Index; onOpen(ref: string): void; onImport(): void }) {
   const entries = wasteView(idx);
@@ -193,7 +194,7 @@ export function DateListEditor({ series, onCancel, onSave }: { series: Series; o
   const n = lead.trim() === "" ? null : Number(lead);
   const valid = n === null || (Number.isInteger(n) && n >= 0 && n <= 60);
   return (
-    <div className="modal-back" onClick={onCancel}>
+    <ModalBack onClose={onCancel}>
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Termine und Vorlauf" onClick={(e) => e.stopPropagation()} data-testid="datelist-editor">
         <h2>Termine und Vorlauf</h2>
         <div className="fields" style={{ padding: 0 }}>
@@ -225,7 +226,7 @@ export function DateListEditor({ series, onCancel, onSave }: { series: Series; o
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }
 
@@ -267,7 +268,7 @@ export function WasteImportDialog({ repo, idx, onClose, onDone }: { repo: Reposi
     file.data.unreadable ? `${file.data.unreadable} Einträge ohne Titel oder Datum ausgelassen` : "",
   ].filter(Boolean);
   return (
-    <div className="modal-back" onClick={onClose}>
+    <ModalBack onClose={onClose}>
       <div ref={dialog} className="modal waste-import" role="dialog" aria-modal="true" aria-label="Kalender importieren" onClick={(e) => e.stopPropagation()} data-testid="waste-import-dialog">
         <h2>Kalender importieren</h2>
         <div className="waste-file">{file.name}</div>
@@ -348,6 +349,6 @@ export function WasteImportDialog({ repo, idx, onClose, onDone }: { repo: Reposi
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }

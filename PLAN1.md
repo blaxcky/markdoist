@@ -8,6 +8,8 @@ M0–M8 sind umgesetzt und abgenommen; Version 1.0 ist veröffentlicht. Am 18.10
 
 **Umgesetzt am 28.10.2026 (M9):** Müllabfuhr mit ICS-Import (4.7), Serien mit fester Terminliste (5.7) und die kompaktere untere Leiste am Handy (4.5). Abnahmenotiz in `docs/ABNAHME.md`.
 
+**Umgesetzt am 21.12.2026:** Neues Aussehen am Desktop: einheitliche Bewegung, Abhaken mit Strich, Menüs und Dialoge mit Herkunft, Detaildialog nach Inhalt, leichtere Seitenleiste, schlankes Erfassen, Filter als Chips (4.3–4.5). Android folgt gesondert.
+
 **Umgesetzt am 09.12.2026:** Müllabfuhr-Frist am Vortag der Abholung; bestehende Abfuhrarten stellt der Desktop einmalig um (4.7, 5.7, Formatversion 3).
 
 **Umgesetzt am 26.11.2026:** Maustasten Zurück/Vor am Desktop (4.5).
@@ -515,6 +517,8 @@ Zwei Bereiche auf einer Seite. Jede Aufgabe erscheint höchstens einmal [F-Start
 - `scheduled` (egal / keine / früher eingeplant / heute / nächste 7 Tage / Zeitraum); die Option heißt ausdrücklich nicht „überfällig“
 - Wiederholung (egal / keine / Kalender / ab Erledigung / fehlerhaft)
 
+**Filter zum Antippen am Desktop** (Entscheidung 21.12.2026): Im Menü „Anzeige“ sind Sortierung und Filter Chips statt Auswahlfelder und Kästchen, die Richtung ist ein Umschalter. „Egal“ heißt: nichts angetippt; erneutes Antippen hebt die Auswahl auf. Aktive Filter stehen als entfernbare Chips neben der Aufgabenzahl, auch in den Übersichten von Listen und Programmieren.
+
 Das Filtermodell ist ein serialisierbares Objekt. Gespeicherte eigene Listen (gespeicherte Filter) sind nicht Teil von v1, lassen sich aber später ohne Umbau ergänzen. Sie sind nicht dasselbe wie die Abhaklisten aus 4.6.
 
 **Sortierung:** Fälligkeit, Planung, Priorität (high > normal > low > none), Titel (deutsche Sortierfolge), Erstelldatum. Leere Werte stehen immer zuletzt.
@@ -547,6 +551,7 @@ Das Filtermodell ist ein serialisierbares Objekt. Gespeicherte eigene Listen (ge
   - Der Haken zeigt sofort den Zielzustand mit kurzem Aufspringen; das Schreiben startet im selben Moment.
   - Die Liste bleibt stehen, bis die Zeile fertig ist: Haken mindestens 250 ms halten, Zeile 150 ms ausblenden, Lücke 220 ms einklappen, die Zeilen darunter rücken nach.
   - Bleibt die Aufgabe nach dem Schreiben in der Ansicht (Serie in Alle oder Eingang), geht nur der Haken zurück. Schlägt das Schreiben fehl, springt die Zeile zurück und die Fehlermeldung erscheint (7.6).
+  - Desktop (21.12.2026): Statt des Aufspringens füllt sich der Kreis von innen, der Haken zeichnet sich und ein Strich läuft durch den Titel. Die Zeiten des Ablaufs bleiben gleich. Kommt eine Zeile durch „Rückgängig“ oder eine Erfassung hinzu, klappt sie weich auf. Bereits ausgeblendete Zeilen bleiben weg, auch wenn gleich danach eine weitere abgehakt wird.
   - Bei reduzierter Bewegung (System-Einstellung) entfallen Halten, Aufspringen und Einklappen.
 - **Rückmeldung beim Anlegen und Löschen** (Desktop und Android, im `Repository`; Entscheidung 28.10.2026):
   - Eine neue Aufgabe oder Liste steht sofort in der Ansicht, das Erfassungsblatt schließt bzw. die Liste oder das Detail öffnet sich sofort; geschrieben wird im Hintergrund. Aktionen auf die neue Aufgabe warten, bis die Datei geschrieben ist.
@@ -560,6 +565,13 @@ Das Filtermodell ist ein serialisierbares Objekt. Gespeicherte eigene Listen (ge
 
 - **Desktop:**
   - Aufbau: Seitenleiste, zentrierte Liste, Details als Dialog über der Liste (Klick oder Enter öffnet, Escape schließt, ↑/↓ blättert). Gestaltung nach den Vorlage-Screenshots vom 18.10.2026 (Todoist-ähnlich): warme Seitenleiste, große Ansichtsüberschrift mit Aufgabenzahl, runde Haken in Prioritätsfarbe, Sortierung und Filter im Menü „Anzeige“.
+  - **Bewegung und Dialoge** (Entscheidung 21.12.2026, Design-Fläche „Markdoist – 10 Designvorschläge“, Nr. 1, 3, 4, 5, 6, 7 und 10):
+    - Drei Zeiten (100, 160, 240 ms) und zwei Kurven für alles (`motion.tsx`, Variablen in `styles.css`). Ansichten blenden kurz über, die Tastaturauswahl wechselt sofort. „Reduzierte Bewegung“ schaltet alles ab.
+    - Menüs wachsen aus ihrem Knopf und liegen in der obersten Ebene, ragen also auch über einen Dialog hinaus. Dialoge heben sich leicht an, der Hintergrund ist nur leicht abgedunkelt, Schließen geht schneller als Öffnen.
+    - Detaildialog: so hoch wie sein Inhalt und oben verankert, damit die Pfeile beim Blättern stehen bleiben; dabei blendet nur der Inhalt über. Lange Titel brechen um. Checklisten sind direkt im Editor anklickbar und werden sofort gespeichert. Die Felder rechts stehen ohne Beschriftung und Trennlinien, der Feldname erscheint beim Überfahren.
+    - Erfassen: großes Titelfeld, Beschreibung wächst beim Tippen, ein Hauptknopf „Hinzufügen“, daneben „Mit Details“ (Shift+Enter). „Abbrechen“ entfällt, Escape schließt. Die neue Zeile leuchtet kurz auf, wenn sie in der Ansicht steht.
+    - Seitenleiste: Symbole 20 px, die Markierung gleitet zum neuen Eintrag, Bereiche klappen weich auf, die ganze Leiste schiebt sich ein und aus.
+    - Nicht gewählt: ruhige Aufgabenzeile (Nr. 2), „Heute“ als Tagesübersicht (Nr. 8), neue Farben und Schrift (Nr. 9). Verworfen: Detail als Seitenpanel, Befehlspalette.
   - **Seitenleiste in Bereichen** (Entwurf „Variante B“ vom 11.11.2026, Design-Fläche „Markdoist Seitenleiste“): oben Erfassen und Suche, darunter ohne Überschrift Eingang (Zähler), Heute (Zähler), Geplant und Alle offenen. Abschnitt **Sammlungen** mit Listen, Müllabfuhr und Programmieren, Abschnitt **Archiv** mit Erledigt, Probleme (nur bei Bedarf), Verlauf und Papierkorb (Zähler). Der Ordnername steht nur noch im Kontomenü.
     - Ein Klick auf den Namen eines Bereichs öffnet wie bisher die Übersicht. Der Pfeil rechts klappt den Bereich auf und zeigt Unterpunkte, die direkt öffnen: bei Listen und Programmieren die drei zuletzt geänderten Listen mit der Zahl offener Einträge (kein eigener Eintrag „Alle n Listen“ mehr, Wunsch vom 13.11.2026: der Klick auf den Bereichsnamen zeigt ohnehin alle); bei der Müllabfuhr alle Abfuhrarten mit nächstem Abholtag („Fr 13.11.“) und einem Farbpunkt der Tonne (am Namen erkannt: Bio braun, Papier blau, Gelb/Verpackung gelb, Glas grün, Rest grau, sonst neutral).
     - Zugeklappt zeigt der Bereich eine Zusammenfassung: die Zahl der Listen. Die Müllabfuhr zeigt dort keinen Abholtag mehr (Wunsch vom 13.11.2026: überladen); die Abholtage stehen an den Abfuhrarten. Die Markierung trägt der geöffnete Unterpunkt, wenn er sichtbar ist, sonst der Bereich.

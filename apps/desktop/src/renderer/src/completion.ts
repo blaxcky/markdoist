@@ -32,11 +32,18 @@ export function useCompletionFlow<T>({ repo, notify, live, refs, key }: Args<T>)
   );
   const state = useSyncExternalStore(flow.subscribe, flow.getState);
   const snap = useRef<{ key: string; value: T } | null>(null);
-  if (!state.frozen) snap.current = null;
+  // Schon ausgeblendete Zeilen stehen noch in der eingefrorenen Liste, solange eine andere im Ablauf ist.
+  // Sie bleiben eingeklappt, sonst tauchten sie bei schnellem Abhaken kurz wieder auf.
+  const gone = useRef(new Set<string>());
+  if (state.frozen) for (const [ref, p] of state.pending) if (p === "leaving") gone.current.add(ref);
+  if (!state.frozen) {
+    snap.current = null;
+    gone.current.clear();
+  }
   return {
     shown: state.frozen && snap.current?.key === key ? snap.current.value : live,
     frozen: state.frozen,
-    phase: (ref: string): CompletionPhase | undefined => state.pending.get(ref),
+    phase: (ref: string): CompletionPhase | undefined => state.pending.get(ref) ?? (gone.current.has(ref) ? "leaving" : undefined),
     start: (v: TaskView) => {
       if (!flow.getState().frozen) snap.current = { key: cur.current.key, value: cur.current.live };
       flow.start(v);

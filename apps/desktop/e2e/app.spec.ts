@@ -197,7 +197,10 @@ test("Tastenbefehle wirken nicht im Eingabefeld (AK-43)", async () => {
   await page.getByTestId("field-title").click();
   await page.keyboard.press("End");
   await page.keyboard.type(" e d");
+  // Escape verwirft die Eingabe im Titel.
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("field-title")).toHaveValue("Zahnarzttermin vereinbaren");
+  await page.waitForTimeout(300);
   expect(await file("Zahnarzt.md")).toBe(before);
 });
 
@@ -261,6 +264,52 @@ test("Notiz bearbeiten: Autosave und Checkbox in der Vorschau", async () => {
   await page.keyboard.type("Neue Zeile");
   await expect(page.getByTestId("save-state")).toHaveText("Gespeichert", { timeout: 5000 });
   expect(await file("Bettwäsche.md")).toContain("Neue Zeile");
+  // Kästchen direkt im Editor: ein Klick schreibt sofort, ohne Umweg über die Vorschau.
+  const box = page.locator(".cm-check").nth(1);
+  await expect(box).toHaveAttribute("aria-checked", "true");
+  await box.click();
+  await expect(box).toHaveAttribute("aria-checked", "false");
+  await expect.poll(() => file("Bettwäsche.md")).toContain("- [x] Bezüge\n- [ ] Laken\nNeue Zeile");
+});
+
+test("Detail: Höhe folgt dem Inhalt, langer Titel bricht um, Menü ragt hinaus (4.5)", async () => {
+  await row("Zahnarzttermin vereinbaren").click();
+  const detail = page.getByTestId("detail");
+  const title = page.getByTestId("field-title");
+  const low = (await detail.boundingBox())!.height;
+  expect(low).toBeLessThan(450);
+  const oneLine = (await title.boundingBox())!.height;
+  await title.fill("Sehr langer Titel ".repeat(10).trim());
+  expect((await title.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+  await title.press("Enter");
+  await expect.poll(() => file("Zahnarzt.md")).toContain("Sehr langer Titel Sehr langer Titel");
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await row("Wochenrückblick").click();
+  await page.getByTestId("series-menu").click();
+  // Der letzte Eintrag liegt unterhalb des Dialogs und bleibt trotzdem bedienbar.
+  await page.getByTestId("series-remove").click({ trial: true });
+});
+
+test("Schnell hintereinander abhaken: erste Zeile taucht nicht wieder auf (4.5)", async () => {
+  // Größte Höhe der ersten Zeile, nachdem sie einmal eingeklappt war
+  await row("Zahnarzttermin vereinbaren").evaluate((el) => {
+    const w = window as unknown as { back: number };
+    w.back = 0;
+    let shut = false;
+    const t = setInterval(() => {
+      const h = el.isConnected ? (el as HTMLElement).offsetHeight : 0;
+      if (h === 0) shut = true;
+      else if (shut) w.back = Math.max(w.back, h);
+    }, 5);
+    setTimeout(() => clearInterval(t), 4000);
+  });
+  await row("Zahnarzttermin vereinbaren").getByRole("checkbox").click();
+  await page.waitForTimeout(350);
+  await row("Bettwäsche wechseln").getByRole("checkbox").click();
+  await expect(row("Bettwäsche wechseln")).toHaveCount(0);
+  await expect(row("Zahnarzttermin vereinbaren")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { back: number }).back)).toBe(0);
 });
 
 test("Konfliktkopie: Variante behalten (AK-33)", async () => {
@@ -372,10 +421,10 @@ test("Textkonflikt: externe Änderung während der Eingabe, „Meine Version“ 
 test("Sortierung wählbar und Zeitraum-Filter (4.3)", async () => {
   await page.getByTestId("nav-all").click();
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("sort").selectOption("title");
+  await page.getByTestId("sort-title").click();
   const titles = await page.locator("[data-testid=task-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-title")));
   expect(titles).toEqual([...titles].sort((a, b) => a!.localeCompare(b!, "de")));
-  await page.getByTestId("filter-due").selectOption("range");
+  await page.getByTestId("filter-due-range").click();
   await page.getByLabel("von").first().fill("2026-10-12");
   await page.getByLabel("bis").first().fill("2026-10-12");
   await expect(page.locator("[data-testid=task-row]")).toHaveCount(2); // Zahnarzt und Wochenrückblick
@@ -465,10 +514,18 @@ test("Filter: Mehrfachauswahl Priorität (ODER) und Frist mit Offset in Ortszeit
   await page.getByTestId("rescan").click();
   await page.getByTestId("nav-all").click();
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("filter-priority-high").check();
-  await page.getByTestId("filter-priority-low").check();
+  await page.getByTestId("filter-priority-high").click();
+  await page.getByTestId("filter-priority-low").click();
   const titles = await page.locator("[data-testid=task-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-title")).sort());
   expect(titles).toEqual(["Bettwäsche wechseln", "Importierte Frist"]);
+  // Der aktive Filter steht als Chip über der Liste; ein Klick entfernt ihn.
+  await page.keyboard.press("Escape");
+  const chip = page.getByTestId("active-filter-priority");
+  await expect(chip).toHaveText("Priorität: Hoch, Niedrig");
+  await chip.click();
+  await expect(chip).toHaveCount(0);
+  await expect(row("Zahnarzttermin vereinbaren")).toBeVisible();
+  await expect(page.getByTestId("filter-toggle")).toHaveText("Anzeige");
   await row("Importierte Frist").click();
   await expect(page.getByTestId("field-due")).toHaveValue("2026-10-14");
   await expect(page.getByLabel("Uhrzeit").first()).toHaveValue("17:00");
@@ -583,12 +640,12 @@ test("Listen: nach offenen Einträgen sortieren, Richtung umschalten, filtern (4
   const titles = () => page.locator('[data-testid="list-row"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-title")));
   await expect.poll(titles).toEqual(["Packliste Urlaub", "Baumarkt", "Geschenke"]);
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("list-sort").selectOption("open");
-  await expect(page.getByTestId("list-sort-dir")).toHaveValue("desc");
+  await page.getByTestId("list-sort-open").click();
+  await expect(page.getByTestId("list-sort-dir-desc")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(titles).toEqual(["Packliste Urlaub", "Baumarkt", "Geschenke"]);
-  await page.getByTestId("list-sort-dir").selectOption("asc");
+  await page.getByTestId("list-sort-dir-asc").click();
   await expect.poll(titles).toEqual(["Geschenke", "Baumarkt", "Packliste Urlaub"]);
-  await page.getByTestId("list-filter").selectOption("open");
+  await page.getByTestId("list-filter-open").click();
   await expect.poll(titles).toEqual(["Baumarkt", "Packliste Urlaub"]);
   await expect(page.locator(".page-count").first()).toContainText("2 Listen");
   await expect(page.getByTestId("filter-toggle")).toContainText("Anzeige: 3");
@@ -601,7 +658,7 @@ test("Listen: nach offenen Einträgen sortieren, Richtung umschalten, filtern (4
   await page.keyboard.press("Escape");
   await expect.poll(titles).toEqual(["Baumarkt", "Packliste Urlaub"]);
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("list-filter").selectOption("none-open");
+  await page.getByTestId("list-filter-none-open").click();
   await expect.poll(titles).toEqual(["Geschenke"]);
   await page.getByTestId("list-options-reset").click();
   await expect.poll(titles).toEqual(["Packliste Urlaub", "Baumarkt", "Geschenke"]);
@@ -778,7 +835,7 @@ test("Programmieren: Übersicht sortieren und filtern, Einträge sortieren (4.8)
   await expect.poll(titles).toEqual(["App", "Web"]);
   await expect(page.getByTestId("dev-orphans")).toContainText("0/1");
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("list-filter").selectOption("none-open");
+  await page.getByTestId("list-filter-none-open").click();
   await expect.poll(titles).toEqual(["Web"]);
   await page.getByTestId("list-options-reset").click();
   await page.keyboard.press("Escape");
@@ -786,8 +843,8 @@ test("Programmieren: Übersicht sortieren und filtern, Einträge sortieren (4.8)
   const items = () => page.locator('[data-testid="dev-item-row"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-text")));
   await expect.poll(items).toEqual(["Absturz", "Export"]);
   await page.getByTestId("filter-toggle").click();
-  await page.getByTestId("dev-item-sort").selectOption("title");
-  await page.getByTestId("dev-item-sort-dir").selectOption("desc");
+  await page.getByTestId("dev-item-sort-title").click();
+  await page.getByTestId("dev-item-sort-dir-desc").click();
   await expect.poll(items).toEqual(["Export", "Absturz"]);
   // Die Listen-Übersicht behält ihre eigene Wahl.
   await page.keyboard.press("Escape");
@@ -1283,7 +1340,7 @@ test("Normale Aufgaben: Titel roh, Beschreibung bereinigt diktieren, in Erfassun
     await record("dictate-title");
     await expect(page.getByTestId("field-title")).toHaveValue("äh also der Knopf soll äh rot sein");
     await expect.poll(() => file("Zahnarzt.md")).toContain("title: äh also der Knopf soll äh rot sein\n");
-    await page.getByTestId("detail").locator(".desc-label").click();
+    await page.getByTestId("detail").locator(".crumb").click();
     await page.keyboard.press("Control+z");
     await expect.poll(() => file("Zahnarzt.md")).toBe(before);
     await expect(page.getByTestId("field-title")).toHaveValue("Zahnarzttermin vereinbaren");

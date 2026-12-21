@@ -1,5 +1,27 @@
 // Aufklappmenü: schließt bei Klick daneben und mit Escape, ohne das Escape an andere Dialoge weiterzugeben.
-import { useEffect, useRef, type ReactNode } from "react";
+// Es liegt in der obersten Ebene (Popover), damit es auch ein niedriger Detaildialog nicht abschneidet,
+// und wächst aus der Ecke seines Knopfs.
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useExitGhost } from "../motion";
+
+const GAP = 4;
+const EDGE = 8;
+
+/** Unter den Knopf, bei Platzmangel darüber; immer im Fenster. */
+function place(el: HTMLElement, align: "left" | "right") {
+  const a = el.parentElement!.getBoundingClientRect();
+  el.style.maxHeight = "";
+  const { offsetWidth: w, offsetHeight: h } = el;
+  const below = window.innerHeight - a.bottom - GAP - EDGE;
+  const above = a.top - GAP - EDGE;
+  const up = h > below && above > below;
+  const room = Math.max(up ? above : below, 120);
+  const left = align === "right" ? a.right - w : a.left;
+  el.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - w - EDGE))}px`;
+  el.style.top = `${up ? a.top - GAP - Math.min(h, room) : a.bottom + GAP}px`;
+  if (h > room) el.style.maxHeight = `${room}px`;
+  el.style.transformOrigin = `${align} ${up ? "bottom" : "top"}`;
+}
 
 interface Props {
   onClose(): void;
@@ -15,6 +37,25 @@ export function Menu({ onClose, align = "right", className, label, children, tes
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.showPopover();
+    const update = () => place(el, align);
+    update();
+    const onScroll = (e: Event) => {
+      if (!el.contains(e.target as Node)) update();
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", update);
+      document.removeEventListener("scroll", onScroll, true);
+    };
+  }, [align]);
+  useExitGhost(ref, "menu");
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("button:not(:disabled), select, input")?.focus();
     const onDown = (e: PointerEvent) => {
@@ -48,7 +89,7 @@ export function Menu({ onClose, align = "right", className, label, children, tes
     };
   }, []);
   return (
-    <div ref={ref} className={`menu ${align}${className ? ` ${className}` : ""}`} role="menu" aria-label={label} data-testid={testId} onClick={(e) => e.stopPropagation()}>
+    <div ref={ref} popover="manual" className={`menu${className ? ` ${className}` : ""}`} role="menu" aria-label={label} data-testid={testId} onClick={(e) => e.stopPropagation()}>
       {children}
     </div>
   );

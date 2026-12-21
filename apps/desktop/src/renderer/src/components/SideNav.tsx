@@ -1,6 +1,7 @@
 // Bereiche der Seitenleiste (4.5): zuklappbare Abschnitte und aufklappbare Bereiche mit Unterpunkten.
 import { useEffect, useState, type ReactNode } from "react";
 import { T, type SideGroupData } from "@markdoist/app";
+import { Collapse, SlideMark } from "../motion";
 import { IconChevronDown, IconPlus } from "./Icons";
 
 export type SideKey = "collections" | "archive" | "lists" | "waste" | "dev";
@@ -39,7 +40,7 @@ export function SideSection({ label, open, onToggle, testid, children }: { label
         <span className="side-section-label">{label}</span>
         <Chevron open={open} />
       </button>
-      {open && children}
+      <Collapse open={open}>{children}</Collapse>
     </>
   );
 }
@@ -69,6 +70,7 @@ export function SideGroup({ label, icon, active, onOpen, data, activeRef, onOpen
   return (
     <>
       <div className={`side-group${current ? " active" : ""}`}>
+        {current && <SlideMark />}
         <button className="nav" onClick={onOpen} data-testid={testid} aria-current={current ? "page" : undefined}>
           <span className="nav-icon">{icon}</span>
           <span className="nav-label">{label}</span>
@@ -85,8 +87,8 @@ export function SideGroup({ label, icon, active, onOpen, data, activeRef, onOpen
           </button>
         )}
       </div>
-      {open && hasKids && (
-        <div className="side-kids">
+      {hasKids && (
+        <Collapse open={open} className="side-kids">
           {data.kids.map((k) => (
             <button
               key={k.ref}
@@ -95,12 +97,13 @@ export function SideGroup({ label, icon, active, onOpen, data, activeRef, onOpen
               aria-current={shownRef === k.ref ? "page" : undefined}
               data-testid={`${testid}-item`}
             >
+              {shownRef === k.ref && <SlideMark />}
               {k.dot && <span className="side-dot" style={{ background: k.dot }} aria-hidden="true" />}
               <span className="nav-label">{k.title}</span>
               {k.meta && <span className="count">{k.meta}</span>}
             </button>
           ))}
-        </div>
+        </Collapse>
       )}
     </>
   );

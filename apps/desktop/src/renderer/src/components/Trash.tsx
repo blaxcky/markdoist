@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { T, type Outcome, type Repository, type RepoState } from "@markdoist/app";
 import { useDialog } from "../dialog";
+import { ModalBack } from "../motion";
 
 interface Props {
   repo: Repository;
@@ -50,8 +51,8 @@ export function Trash({ repo, state, onOutcome }: Props) {
 function ConfirmEmpty({ count, names, onCancel, onConfirm }: { count: number; names: string[]; onCancel(): void; onConfirm(): void }) {
   const ref = useDialog<HTMLDivElement>(onCancel);
   return (
-        <div className="modal-back" onClick={onCancel}>
-          <div ref={ref} className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={T.actions.emptyTrash}>
+        <ModalBack onClose={onCancel}>
+          <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-label={T.actions.emptyTrash}>
             <h2>{T.actions.emptyTrash}</h2>
             <p>
               {count} Datei(en) werden <b>endgültig</b> gelöscht. Das lässt sich nicht rückgängig machen. Inzwischen geänderte Dateien bleiben erhalten.
@@ -68,6 +69,6 @@ function ConfirmEmpty({ count, names, onCancel, onConfirm }: { count: number; na
               </button>
             </div>
           </div>
-        </div>
+        </ModalBack>
   );
 }

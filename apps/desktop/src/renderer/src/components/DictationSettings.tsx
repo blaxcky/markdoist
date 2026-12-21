@@ -18,6 +18,7 @@ import {
 } from "@markdoist/app";
 import { bridge, type DictationStatus } from "../bridge";
 import { useDialog } from "../dialog";
+import { ModalBack } from "../motion";
 
 const D = T.dictation;
 
@@ -165,7 +166,7 @@ export function DictationSettingsDialog({ onClose }: { onClose(): void }) {
   const textKey: ApiProvider = text;
 
   return (
-    <div className="modal-back" onClick={onClose}>
+    <ModalBack onClose={onClose}>
       <div ref={dialog} className="modal dictation-settings" role="dialog" aria-modal="true" aria-label={D.section} onClick={(e) => e.stopPropagation()} data-testid="dictation-settings">
         <h2>{D.section}</h2>
         <h3>{D.transcribeSection}</h3>
@@ -279,6 +280,6 @@ export function DictationSettingsDialog({ onClose }: { onClose(): void }) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }

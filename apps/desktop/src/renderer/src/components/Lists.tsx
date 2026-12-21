@@ -1,5 +1,5 @@
 // Listen (4.6): einfache Abhaklisten ohne Termine. Übersicht und geöffnete Liste.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from "react";
 import { checklistErrorText, COMPLETE_COLLAPSE_MS, DictationError, insertChecklistItems, PROVIDER_LABEL, T, T_CHECKLIST, textModels, type CompletionPhase, type Outcome, type Repository } from "@markdoist/app";
 import { findCheckboxes, listProgress, listsView, type Checkbox, type Index, type ListOptions, type TaskAction, type TaskView } from "@markdoist/core";
 import { Menu, MenuItem } from "./Menu";
@@ -8,12 +8,15 @@ import { bridge, checklistVia } from "../bridge";
 import { useDialog } from "../dialog";
 import { reducedMotion, useCompletionFlow } from "../completion";
 import { IconChevronDown, IconClose, IconDots, IconGrip, IconList, IconPencil, IconPlus, IconPlusCircle, IconTrash, IconUndo } from "./Icons";
+import { ModalBack } from "../motion";
 
 interface Props {
   repo: Repository;
   idx: Index;
   /** Sortierung und Filter der Übersicht */
   opts: ListOptions;
+  /** aktiver Filter als entfernbarer Chip neben der Anzahl (4.3) */
+  activeFilter?: ReactNode;
   /** geöffnete Liste oder null für die Übersicht */
   openRef: string | null;
   onOpen(ref: string | null): void;
@@ -24,17 +27,18 @@ interface Props {
   onStartedAdding?(): void;
 }
 
-export function Lists({ repo, idx, opts, openRef, onOpen, onOutcome, onEditMarkdown, startAdding, onStartedAdding }: Props) {
+export function Lists({ repo, idx, opts, activeFilter, openRef, onOpen, onOutcome, onEditMarkdown, startAdding, onStartedAdding }: Props) {
   // Eine geöffnete Liste bleibt offen, auch wenn der Filter sie inzwischen ausblendet.
   const open = openRef ? listsView(idx).find((v) => v.task.ref === openRef) : undefined;
   if (open) return <ListDetail key={open.task.ref} repo={repo} view={open} onBack={() => onOpen(null)} onOutcome={onOutcome} onEditMarkdown={onEditMarkdown} />;
-  return <ListOverview repo={repo} lists={listsView(idx, opts)} filter={opts.filter} onOpen={onOpen} onOutcome={onOutcome} startAdding={startAdding} onStartedAdding={onStartedAdding} />;
+  return <ListOverview repo={repo} lists={listsView(idx, opts)} filter={opts.filter} activeFilter={activeFilter} onOpen={onOpen} onOutcome={onOutcome} startAdding={startAdding} onStartedAdding={onStartedAdding} />;
 }
 
 function ListOverview({
   repo,
   lists,
   filter,
+  activeFilter,
   onOpen,
   onOutcome,
   startAdding,
@@ -43,6 +47,7 @@ function ListOverview({
   repo: Repository;
   lists: TaskView[];
   filter: ListOptions["filter"];
+  activeFilter?: ReactNode;
   onOpen(ref: string): void;
   onOutcome(o: Outcome, label?: string): void;
   startAdding?: boolean;
@@ -71,6 +76,7 @@ function ListOverview({
       <div className="page-count">
         <IconList size={16} />
         {lists.length === 1 ? "1 Liste" : `${lists.length} Listen`}
+        {activeFilter}
       </div>
       <div className="list" data-testid="lists">
         {lists.map((v) => (
@@ -388,7 +394,7 @@ function PasteChecklist({ repo, listRef, listTitle, onClose, onOutcome }: { repo
     }
   };
   return (
-    <div className="modal-back" onClick={cancel}>
+    <ModalBack onClose={cancel}>
       <div ref={dialog} className="modal paste-checklist" role="dialog" aria-modal="true" aria-label={T_CHECKLIST.title} onClick={(e) => e.stopPropagation()} data-testid="paste-checklist-dialog">
         <h2>{T_CHECKLIST.title}</h2>
         <textarea
@@ -418,7 +424,7 @@ function PasteChecklist({ repo, listRef, listTitle, onClose, onOutcome }: { repo
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }
 

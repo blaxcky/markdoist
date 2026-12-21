@@ -1,10 +1,11 @@
 // CodeMirror 6 als Markdown-Editor. Ctrl+Z wirkt hier auf die Texteingabe (4.5).
 import { useEffect, useRef } from "react";
 import { appendDictation } from "@markdoist/app";
-import { EditorView, keymap } from "@codemirror/view";
+import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
+import { checkboxes } from "./editorCheckboxes";
 import { syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
 
 interface Props {
@@ -14,15 +15,17 @@ interface Props {
   readOnly: boolean;
   onChange(text: string): void;
   onBlur(): void;
+  /** Checkbox im Text angeklickt; die Änderung ist schon über onChange gemeldet */
+  onCheck(): void;
   /** Text ans Ende anhängen (Diktieren, 4.9), auch wenn der Editor gerade fokussiert ist */
   append?: { seq: number; text: string } | null;
 }
 
-export function MarkdownEditor({ value, docKey, readOnly, onChange, onBlur, append }: Props) {
+export function MarkdownEditor({ value, docKey, readOnly, onChange, onBlur, onCheck, append }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const cb = useRef({ onChange, onBlur });
-  cb.current = { onChange, onBlur };
+  const cb = useRef({ onChange, onBlur, onCheck });
+  cb.current = { onChange, onBlur, onCheck };
 
   useEffect(() => {
     const v = new EditorView({
@@ -35,6 +38,8 @@ export function MarkdownEditor({ value, docKey, readOnly, onChange, onBlur, appe
           markdown(),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           EditorView.lineWrapping,
+          checkboxes(() => cb.current.onCheck()),
+          placeholder(readOnly ? "" : "Beschreibung hinzufügen"),
           EditorState.readOnly.of(readOnly),
           EditorView.contentAttributes.of({ "aria-label": "Notiz", "data-testid": "editor" }),
           EditorView.updateListener.of((u) => {
@@ -43,7 +48,7 @@ export function MarkdownEditor({ value, docKey, readOnly, onChange, onBlur, appe
           }),
           EditorView.theme({
             "&": { backgroundColor: "var(--bg)", color: "var(--fg)" },
-            ".cm-content": { padding: "8px 4px", caretColor: "var(--fg)" },
+            ".cm-content": { padding: "4px 6px", caretColor: "var(--fg)" },
             "&.cm-focused": { outline: "none" },
           }),
         ],

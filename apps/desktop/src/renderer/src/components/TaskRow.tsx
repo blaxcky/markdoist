@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TaskView } from "@markdoist/core";
 import { COMPLETE_COLLAPSE_MS, COMPLETE_FADE_MS, T, type CompletionPhase } from "@markdoist/app";
 import { reducedMotion } from "../completion";
+import { EASE_MOVE } from "../motion";
 import { inInbox, Temporal } from "@markdoist/core";
 import { dueLabel, scheduledText } from "../format";
 import { IconCalendar, IconComment, IconDots, IconInbox, IconPencil, IconRepeat, IconTrash, IconWarning, IconDone } from "./Icons";
@@ -10,6 +11,8 @@ import { Menu, MenuItem } from "./Menu";
 interface Props {
   view: TaskView;
   selected: boolean;
+  /** gerade erfasst: leuchtet kurz auf */
+  fresh?: boolean;
   today: Temporal.PlainDate;
   tz: string;
   /** Abhak-Ablauf: Zielzustand zeigen bzw. ausblenden und einklappen */
@@ -23,7 +26,7 @@ interface Props {
   onDelete(): void;
 }
 
-export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, onToggle, onEdit, onFile, onDelete }: Props) {
+export function TaskRow({ view, selected, fresh, today, tz, phase, onLeft, onSelect, onToggle, onEdit, onFile, onDelete }: Props) {
   const f = view.task.fields;
   const done = f.status === "done";
   // Während des Ablaufs zeigt der Haken den Zielzustand (gesetzt bzw. beim Wiederöffnen entfernt).
@@ -36,7 +39,7 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
     if (phase !== "leaving" || !el) return;
     // Erst ausblenden, dann Höhe einklappen: Die Zeilen darunter rücken weich nach.
     const quick = reducedMotion();
-    const opt = (ms: number) => ({ duration: quick ? 0 : ms, fill: "forwards" as const, easing: "ease-out" });
+    const opt = (ms: number, easing = "ease-out") => ({ duration: quick ? 0 : ms, fill: "forwards" as const, easing });
     const cs = getComputedStyle(el);
     const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], opt(COMPLETE_FADE_MS));
     let collapse: Animation | undefined;
@@ -47,7 +50,7 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
             { height: `${el.offsetHeight}px`, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderBottomWidth: cs.borderBottomWidth },
             { height: "0px", paddingTop: "0px", paddingBottom: "0px", borderBottomWidth: "0px" },
           ],
-          opt(COMPLETE_COLLAPSE_MS),
+          opt(COMPLETE_COLLAPSE_MS, EASE_MOVE),
         );
         return collapse.finished;
       })
@@ -68,10 +71,11 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
   return (
     <div
       ref={rowRef}
-      className={`row${selected ? " selected" : ""}${done ? " done" : ""}${menu ? " menu-open" : ""}${phase === "leaving" ? " leaving" : ""}`}
+      className={`row${selected ? " selected" : ""}${done ? " done" : ""}${menu ? " menu-open" : ""}${phase === "leaving" ? " leaving" : ""}${phase ? (done ? " reopening" : " completing") : ""}${fresh ? " fresh" : ""}`}
       onClick={onSelect}
       data-testid="task-row"
       data-title={f.title}
+      data-row={f.id || view.task.ref}
       role="option"
       aria-selected={selected}
     >
@@ -91,7 +95,9 @@ export function TaskRow({ view, selected, today, tz, phase, onLeft, onSelect, on
         </svg>
       </button>
       <div className="main">
-        <div className="title">{f.title}</div>
+        <div className="title">
+          <span className="strike">{f.title}</span>
+        </div>
         {view.task.body.trim() && <div className="desc">{firstLine(view.task.body)}</div>}
         <div className="sub">
           <div className="meta">

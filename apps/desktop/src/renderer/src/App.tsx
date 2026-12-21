@@ -8,6 +8,7 @@ import {
   DEV_ITEM_SORT_LABELS,
   doneView,
   describeOccurrence,
+  formatGermanDate,
   inboxView,
   LIST_DEFAULT_DESC,
   LIST_FILTER_LABELS,
@@ -18,13 +19,14 @@ import {
   search,
   SORT_LABELS,
   sortViews,
+  Temporal,
   todayView,
   type DevItemOptions,
-  type DevItemSort,
+  type DueFilter,
   type Filter,
-  type ListFilter,
   type ListOptions,
-  type ListSort,
+  type Priority,
+  type ScheduledFilter,
   type SortChoice,
   type TaskView,
 } from "@markdoist/core";
@@ -42,6 +44,8 @@ import { Dev, DEV_ORPHANS, DevListRow } from "./components/Dev";
 import { emptyHistory, pushLocation, step, type NavHistory, type NavLocation } from "./navHistory";
 import { DateListEditor, WasteDates, WasteHead, WasteImportDialog, WasteOverview } from "./components/Waste";
 import { Menu, MenuItem } from "./components/Menu";
+import { ActiveFilters, Chips, Segments, type ActiveFilter } from "./components/Choice";
+import { ModalBack, SlideMark, useFadeOnChange, useRowEnter } from "./motion";
 import { SideGroup, SideSection, useSideOpen } from "./components/SideNav";
 import { useDialog } from "./dialog";
 import { DictationSettingsDialog } from "./components/DictationSettings";
@@ -180,6 +184,13 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   const [open, setOpen] = useState(false);
   const [capture, setCapture] = useState(false);
   const [captureAgain, setCaptureAgain] = useState<{ title: string; note: string } | null>(null);
+  /** eben erfasste Aufgabe: leuchtet in der Liste kurz auf (4.5) */
+  const [fresh, setFresh] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => setFresh(null), 1600);
+    return () => clearTimeout(t);
+  }, [fresh]);
   const [toast, setToast] = useState<Toast | null>(null);
   const [focusField, setFocusField] = useState<{ field: FocusField; nonce: number } | null>(null);
   const [sidebar, setSidebar] = useState(true);
@@ -500,6 +511,9 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
     (lOpts.filter !== DEFAULT_LIST_OPTIONS.filter ? 1 : 0);
   const devItemsDisplay =
     (devItemOpts.sort !== DEFAULT_DEV_ITEM_OPTIONS.sort ? 1 : 0) + (devItemOpts.desc !== DEV_ITEM_DEFAULT_DESC[devItemOpts.sort] ? 1 : 0);
+  const listFilterChip = lOpts.filter !== DEFAULT_LIST_OPTIONS.filter && (
+    <ActiveFilters items={[{ key: "list", text: `Listen ${LIST_FILTER_LABELS[lOpts.filter]}`, onRemove: () => setLOpts((o) => ({ ...o, filter: DEFAULT_LIST_OPTIONS.filter })) }]} />
+  );
   const displayCount = listsOverview ? listsDisplay : devList ? devItemsDisplay : activeDisplay;
 
   /** Ansicht wechseln; bei Listen, Müllabfuhr und Programmieren optional gleich einen Unterpunkt öffnen (4.5) */
@@ -515,6 +529,11 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   // Maustasten Zurück/Vor (4.5): Verlauf aus Ansicht und darin geöffnetem Unterpunkt. Die übrigen `open*` bleiben
   // beim Ansichtswechsel stehen und zählen darum nur in ihrer eigenen Ansicht.
   const navChild = view === "lists" ? openList : view === "dev" ? openDev : view === "waste" ? openWaste : null;
+  const pageRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const place = `${view}|${navChild ?? ""}|${query.trim() ? "search" : ""}`;
+  useFadeOnChange(pageRef, place);
+  useRowEnter(listRef, `${place}|${query}|${includeDone}|${sort}|${inboxNewest}|${JSON.stringify(filter)}`, shown, !state.loading && !state.scanProgress);
   const navHist = useRef<NavHistory>(emptyHistory());
   useEffect(() => {
     // Nach einem Sprung steht der Ort schon als aktueller Eintrag im Verlauf; pushLocation doppelt ihn nicht.
@@ -558,6 +577,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
       data-testid={testid ?? `nav-${name}`}
       aria-current={view === name && !query ? "page" : undefined}
     >
+      {view === name && !query && <SlideMark />}
       <span className="nav-icon">{icon}</span>
       <span className="nav-label">{label}</span>
       {count !== undefined && count > 0 && <span className="count">{count}</span>}
@@ -567,7 +587,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   const setF = <K extends keyof Filter>(k: K, v: Filter[K] | "") =>
     setFilter((f) => {
       const n = { ...f };
-      if (v === "" || v === "any") delete n[k];
+      if (v === "") delete n[k];
       else n[k] = v as Filter[K];
       return n;
     });
@@ -577,157 +597,155 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
 
   return (
     <div className={`app${sidebar ? "" : " no-sidebar"}`}>
-      {sidebar && (
-        <nav className="sidebar" aria-label="Ansichten">
-          <div className="side-head">
-            <span className="menu-anchor">
-              <button className="user" onClick={() => setUserMenu((x) => !x)} data-menu-anchor aria-haspopup="menu" aria-expanded={userMenu} data-testid="user-menu">
-                <span className="avatar" aria-hidden="true">
-                  {folderName.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="user-name">{T.appName}</span>
-                <IconChevronDown size={16} />
-              </button>
-              {userMenu && (
-                <Menu label="Einstellungen" align="left" className="user-menu" onClose={() => setUserMenu(false)}>
-                  <div className="menu-info" title={repo.folder}>
-                    <IconFolder size={20} />
-                    <div>
-                      <div className="menu-info-title">{folderName}</div>
-                      <div className="menu-info-sub">{repo.folder}</div>
+      <nav className="sidebar" aria-label="Ansichten" inert={!sidebar}>
+        <div className="side-head">
+          <span className="menu-anchor">
+            <button className="user" onClick={() => setUserMenu((x) => !x)} data-menu-anchor aria-haspopup="menu" aria-expanded={userMenu} data-testid="user-menu">
+              <span className="avatar" aria-hidden="true">
+                {folderName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="user-name">{T.appName}</span>
+              <IconChevronDown size={16} />
+            </button>
+            {userMenu && (
+              <Menu label="Einstellungen" align="left" className="user-menu" onClose={() => setUserMenu(false)}>
+                <div className="menu-info" title={repo.folder}>
+                  <IconFolder size={20} />
+                  <div>
+                    <div className="menu-info-title">{folderName}</div>
+                    <div className="menu-info-sub">{repo.folder}</div>
+                  </div>
+                </div>
+                <div className="menu-sep" />
+                <MenuItem icon={<IconFolder size={20} />} onClick={() => (setUserMenu(false), void bridge().folder.choose().then(setSettings))}>
+                  Ordner wechseln
+                </MenuItem>
+                <MenuItem icon={<IconRefresh size={20} />} hint="F5" onClick={() => (setUserMenu(false), void repo.scan({ full: true }))}>
+                  {T.actions.rescan}
+                </MenuItem>
+                <label className="menu-row">
+                  <span className="menu-icon">
+                    <IconDisplay size={20} />
+                  </span>
+                  <span className="menu-label">Darstellung</span>
+                  <select
+                    value={settings.theme}
+                    onChange={(e) => void bridge().settings.setTheme(e.target.value as Settings["theme"]).then(setSettings)}
+                    aria-label="Darstellung"
+                    data-testid="theme"
+                  >
+                    <option value="system">System</option>
+                    <option value="light">Hell</option>
+                    <option value="dark">Dunkel</option>
+                  </select>
+                </label>
+                <MenuItem icon={<IconMic size={20} />} onClick={() => (setUserMenu(false), setDictSettings(true))} testId="menu-dictation">
+                  {T.dictation.section} …
+                </MenuItem>
+                <div className="menu-sep" />
+                <div className="menu-foot">
+                  {state.lastScan && (
+                    <div data-testid="last-scan">
+                      Abgleich: {state.lastScan.files} Dateien, {state.lastScan.ms} ms
                     </div>
-                  </div>
-                  <div className="menu-sep" />
-                  <MenuItem icon={<IconFolder size={20} />} onClick={() => (setUserMenu(false), void bridge().folder.choose().then(setSettings))}>
-                    Ordner wechseln
-                  </MenuItem>
-                  <MenuItem icon={<IconRefresh size={20} />} hint="F5" onClick={() => (setUserMenu(false), void repo.scan({ full: true }))}>
-                    {T.actions.rescan}
-                  </MenuItem>
-                  <label className="menu-row">
-                    <span className="menu-icon">
-                      <IconDisplay size={20} />
-                    </span>
-                    <span className="menu-label">Darstellung</span>
-                    <select
-                      value={settings.theme}
-                      onChange={(e) => void bridge().settings.setTheme(e.target.value as Settings["theme"]).then(setSettings)}
-                      aria-label="Darstellung"
-                      data-testid="theme"
-                    >
-                      <option value="system">System</option>
-                      <option value="light">Hell</option>
-                      <option value="dark">Dunkel</option>
-                    </select>
-                  </label>
-                  <MenuItem icon={<IconMic size={20} />} onClick={() => (setUserMenu(false), setDictSettings(true))} testId="menu-dictation">
-                    {T.dictation.section} …
-                  </MenuItem>
-                  <div className="menu-sep" />
-                  <div className="menu-foot">
-                    {state.lastScan && (
-                      <div data-testid="last-scan">
-                        Abgleich: {state.lastScan.files} Dateien, {state.lastScan.ms} ms
-                      </div>
-                    )}
-                    {version && <div>Version {version}</div>}
-                  </div>
-                </Menu>
-              )}
-            </span>
-            <button className="icon-btn" title={T.views.problems} aria-label={T.views.problems} onClick={() => (setQuery(""), setOpen(false), setView("problems"))} data-testid="bell">
-              <IconBell size={24} />
-              {problems > 0 && <span className="dot" />}
-            </button>
-            <button className="icon-btn" title="Seitenleiste ausblenden" aria-label="Seitenleiste ausblenden" onClick={() => setSidebar(false)}>
-              <IconSidebar size={24} />
-            </button>
-          </div>
-          <button className="add-task" onClick={() => setCapture(true)} data-testid="capture-button">
-            <IconPlusCircle size={24} />
-            <span>Aufgabe hinzufügen</span>
+                  )}
+                  {version && <div>Version {version}</div>}
+                </div>
+              </Menu>
+            )}
+          </span>
+          <button className="icon-btn" title={T.views.problems} aria-label={T.views.problems} onClick={() => (setQuery(""), setOpen(false), setView("problems"))} data-testid="bell">
+            <IconBell size={20} />
+            {problems > 0 && <span className="dot" />}
           </button>
-          <label className={`nav search${query ? " active" : ""}`}>
-            <span className="nav-icon">
-              <IconSearch size={24} />
-            </span>
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder="Suchen"
-              value={query}
-              onChange={(e) => {
-                setOpen(false);
-                setQuery(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setQuery("");
-                  (e.target as HTMLInputElement).blur();
-                }
-              }}
-              data-testid="search"
-              aria-label="Suchen"
-            />
-          </label>
-          {nav("inbox", T.views.inbox, <IconInbox size={24} />, counts.inbox)}
-          {nav("today", T.views.today, view === "today" && !query ? <IconToday size={24} day={day} /> : <IconTodayOutline size={24} day={day} />, counts.today)}
-          {nav("planned", T.views.planned, <IconUpcoming size={24} />)}
-          {nav("all", T.views.all, <IconAll size={24} />)}
-          <SideSection label={T.side.collections} open={sideOpen.collections} onToggle={() => toggleSide("collections")} testid="side-collections">
-            <SideGroup
-              label={T.views.lists}
-              icon={<IconList size={24} />}
-              testid="nav-lists"
-              active={view === "lists" && !query}
-              activeRef={openList}
-              onOpen={() => goTo("lists")}
-              onOpenChild={(ref) => goTo("lists", ref)}
-              data={side.lists}
-              open={sideOpen.lists}
-              onToggle={() => toggleSide("lists")}
-              add={{ label: T.lists.newList, onClick: () => (goTo("lists"), setAddList(true)) }}
-            />
-            <SideGroup
-              label={T.views.waste}
-              icon={<IconBin size={24} />}
-              testid="nav-waste"
-              active={view === "waste" && !query}
-              activeRef={openWaste}
-              onOpen={() => goTo("waste")}
-              onOpenChild={(ref) => goTo("waste", ref)}
-              data={side.waste}
-              open={sideOpen.waste}
-              onToggle={() => toggleSide("waste")}
-              add={{ label: T.waste.import.replace(" …", ""), onClick: () => (goTo("waste"), setImporting(true)) }}
-            />
-            <SideGroup
-              label={T.views.dev}
-              icon={<IconCode size={24} />}
-              testid="nav-dev"
-              active={view === "dev" && !query}
-              activeRef={openDev}
-              onOpen={() => goTo("dev")}
-              onOpenChild={(ref) => goTo("dev", ref)}
-              data={side.dev}
-              open={sideOpen.dev}
-              onToggle={() => toggleSide("dev")}
-              add={{ label: T.dev.newList, onClick: () => (goTo("dev"), setAddDev(true)) }}
-            />
-          </SideSection>
-          <SideSection label={T.side.archive} open={sideOpen.archive} onToggle={() => toggleSide("archive")} testid="side-archive">
-            {nav("done", T.views.done, <IconDone size={24} />)}
-            {problems > 0 && nav("problems", T.views.problems, <IconWarning size={24} />, problems)}
-            {nav("history", T.views.history, <IconUndo size={24} />)}
-            {nav("trash", T.views.trash, <IconTrash size={24} />, state.trash.length)}
-          </SideSection>
-          <div className="spacer" />
-          <button className="help" onClick={() => setHelp(true)} data-testid="help">
-            <IconHelp size={24} />
-            <span>Hilfe &amp; Tastenkürzel</span>
+          <button className="icon-btn" title="Seitenleiste ausblenden" aria-label="Seitenleiste ausblenden" onClick={() => setSidebar(false)}>
+            <IconSidebar size={20} />
           </button>
-        </nav>
-      )}
+        </div>
+        <button className="add-task" onClick={() => setCapture(true)} data-testid="capture-button">
+          <IconPlusCircle size={20} />
+          <span>Aufgabe hinzufügen</span>
+        </button>
+        <label className={`nav search${query ? " active" : ""}`}>
+          <span className="nav-icon">
+            <IconSearch size={20} />
+          </span>
+          <input
+            ref={searchRef}
+            type="search"
+            placeholder="Suchen"
+            value={query}
+            onChange={(e) => {
+              setOpen(false);
+              setQuery(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            data-testid="search"
+            aria-label="Suchen"
+          />
+        </label>
+        {nav("inbox", T.views.inbox, <IconInbox size={20} />, counts.inbox)}
+        {nav("today", T.views.today, view === "today" && !query ? <IconToday size={20} day={day} /> : <IconTodayOutline size={20} day={day} />, counts.today)}
+        {nav("planned", T.views.planned, <IconUpcoming size={20} />)}
+        {nav("all", T.views.all, <IconAll size={20} />)}
+        <SideSection label={T.side.collections} open={sideOpen.collections} onToggle={() => toggleSide("collections")} testid="side-collections">
+          <SideGroup
+            label={T.views.lists}
+            icon={<IconList size={20} />}
+            testid="nav-lists"
+            active={view === "lists" && !query}
+            activeRef={openList}
+            onOpen={() => goTo("lists")}
+            onOpenChild={(ref) => goTo("lists", ref)}
+            data={side.lists}
+            open={sideOpen.lists}
+            onToggle={() => toggleSide("lists")}
+            add={{ label: T.lists.newList, onClick: () => (goTo("lists"), setAddList(true)) }}
+          />
+          <SideGroup
+            label={T.views.waste}
+            icon={<IconBin size={20} />}
+            testid="nav-waste"
+            active={view === "waste" && !query}
+            activeRef={openWaste}
+            onOpen={() => goTo("waste")}
+            onOpenChild={(ref) => goTo("waste", ref)}
+            data={side.waste}
+            open={sideOpen.waste}
+            onToggle={() => toggleSide("waste")}
+            add={{ label: T.waste.import.replace(" …", ""), onClick: () => (goTo("waste"), setImporting(true)) }}
+          />
+          <SideGroup
+            label={T.views.dev}
+            icon={<IconCode size={20} />}
+            testid="nav-dev"
+            active={view === "dev" && !query}
+            activeRef={openDev}
+            onOpen={() => goTo("dev")}
+            onOpenChild={(ref) => goTo("dev", ref)}
+            data={side.dev}
+            open={sideOpen.dev}
+            onToggle={() => toggleSide("dev")}
+            add={{ label: T.dev.newList, onClick: () => (goTo("dev"), setAddDev(true)) }}
+          />
+        </SideSection>
+        <SideSection label={T.side.archive} open={sideOpen.archive} onToggle={() => toggleSide("archive")} testid="side-archive">
+          {nav("done", T.views.done, <IconDone size={20} />)}
+          {problems > 0 && nav("problems", T.views.problems, <IconWarning size={20} />, problems)}
+          {nav("history", T.views.history, <IconUndo size={20} />)}
+          {nav("trash", T.views.trash, <IconTrash size={20} />, state.trash.length)}
+        </SideSection>
+        <div className="spacer" />
+        <button className="help" onClick={() => setHelp(true)} data-testid="help">
+          <IconHelp size={20} />
+          <span>Hilfe &amp; Tastenkürzel</span>
+        </button>
+      </nav>
       <main className="content">
         <header className="topbar">
           {!sidebar && (
@@ -756,43 +774,21 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
               </button>
               {showFilters && listsOverview && (
                 <Menu label="Anzeige" className="display-menu" onClose={() => setShowFilters(false)} testId="list-options">
-                  <div className="display-title">Sortierung</div>
-                  <label className="display-row">
-                    <span>Sortieren nach</span>
-                    <select
-                      value={lOpts.sort}
-                      onChange={(e) => {
-                        const s = e.target.value as ListSort;
-                        setLOpts((o) => ({ ...o, sort: s, desc: LIST_DEFAULT_DESC[s] }));
-                      }}
-                      aria-label="Sortierung der Listen"
-                      data-testid="list-sort"
-                    >
-                      {(Object.keys(LIST_SORT_LABELS) as ListSort[]).map((k) => (
-                        <option key={k} value={k}>
-                          {LIST_SORT_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="display-row">
-                    <span>Richtung</span>
-                    <select value={lOpts.desc ? "desc" : "asc"} onChange={(e) => setLOpts((o) => ({ ...o, desc: e.target.value === "desc" }))} aria-label="Sortierrichtung der Listen" data-testid="list-sort-dir">
-                      <option value="asc">aufsteigend</option>
-                      <option value="desc">absteigend</option>
-                    </select>
-                  </label>
-                  <div className="display-title">Filter</div>
-                  <label className="display-row">
-                    <span>Einträge</span>
-                    <select value={lOpts.filter} onChange={(e) => setLOpts((o) => ({ ...o, filter: e.target.value as ListFilter }))} aria-label="Listen filtern" data-testid="list-filter">
-                      {(Object.keys(LIST_FILTER_LABELS) as ListFilter[]).map((k) => (
-                        <option key={k} value={k}>
-                          {LIST_FILTER_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Chips
+                    label="Sortieren nach"
+                    testId="list-sort"
+                    value={[lOpts.sort]}
+                    options={entries(LIST_SORT_LABELS)}
+                    onToggle={(s) => setLOpts((o) => ({ ...o, sort: s, desc: LIST_DEFAULT_DESC[s] }))}
+                  />
+                  <Direction desc={lOpts.desc} onChange={(desc) => setLOpts((o) => ({ ...o, desc }))} testId="list-sort-dir" />
+                  <Chips
+                    label="Listen zeigen"
+                    testId="list-filter"
+                    value={[lOpts.filter]}
+                    options={entries(LIST_FILTER_LABELS)}
+                    onToggle={(filter) => setLOpts((o) => ({ ...o, filter }))}
+                  />
                   {listsDisplay > 0 && (
                     <button className="display-reset" onClick={() => setLOpts(DEFAULT_LIST_OPTIONS)} data-testid="list-options-reset">
                       Zurücksetzen
@@ -802,32 +798,14 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
               )}
               {showFilters && devList && (
                 <Menu label="Anzeige" className="display-menu" onClose={() => setShowFilters(false)} testId="dev-item-options">
-                  <div className="display-title">Sortierung</div>
-                  <label className="display-row">
-                    <span>Sortieren nach</span>
-                    <select
-                      value={devItemOpts.sort}
-                      onChange={(e) => {
-                        const s = e.target.value as DevItemSort;
-                        setDevItemOpts({ sort: s, desc: DEV_ITEM_DEFAULT_DESC[s] });
-                      }}
-                      aria-label="Sortierung der Einträge"
-                      data-testid="dev-item-sort"
-                    >
-                      {(Object.keys(DEV_ITEM_SORT_LABELS) as DevItemSort[]).map((k) => (
-                        <option key={k} value={k}>
-                          {DEV_ITEM_SORT_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="display-row">
-                    <span>Richtung</span>
-                    <select value={devItemOpts.desc ? "desc" : "asc"} onChange={(e) => setDevItemOpts((o) => ({ ...o, desc: e.target.value === "desc" }))} aria-label="Sortierrichtung der Einträge" data-testid="dev-item-sort-dir">
-                      <option value="asc">aufsteigend</option>
-                      <option value="desc">absteigend</option>
-                    </select>
-                  </label>
+                  <Chips
+                    label="Sortieren nach"
+                    testId="dev-item-sort"
+                    value={[devItemOpts.sort]}
+                    options={entries(DEV_ITEM_SORT_LABELS)}
+                    onToggle={(s) => setDevItemOpts({ sort: s, desc: DEV_ITEM_DEFAULT_DESC[s] })}
+                  />
+                  <Direction desc={devItemOpts.desc} onChange={(desc) => setDevItemOpts((o) => ({ ...o, desc }))} testId="dev-item-sort-dir" />
                   {devItemsDisplay > 0 && (
                     <button className="display-reset" onClick={() => setDevItemOpts(DEFAULT_DEV_ITEM_OPTIONS)} data-testid="dev-item-options-reset">
                       Zurücksetzen
@@ -837,96 +815,55 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
               )}
               {showFilters && !listsOverview && !devList && (
                 <Menu label="Anzeige" className="display-menu" onClose={() => setShowFilters(false)} testId="filters">
-                  <div className="display-title">Sortierung</div>
-                  <label className="display-row">
-                    <span>Sortieren nach</span>
-                    <select value={sort} onChange={(e) => setSort(e.target.value as SortChoice)} aria-label="Sortierung" data-testid="sort">
-                      {(Object.keys(SORT_LABELS) as SortChoice[]).map((k) => (
-                        <option key={k} value={k}>
-                          {k === "default" ? "Standard" : SORT_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Chips label="Sortieren nach" testId="sort" value={[sort]} options={entries(SORT_LABELS)} onToggle={(k) => setSort(k)} />
                   {view === "inbox" && !query && (
-                    <label className="display-row">
-                      <span>Eingang</span>
-                      <select value={inboxNewest ? "new" : "old"} onChange={(e) => setInboxNewest(e.target.value === "new")} aria-label="Reihenfolge im Eingang">
-                        <option value="new">Neueste zuerst</option>
-                        <option value="old">Älteste zuerst</option>
-                      </select>
-                    </label>
+                    <Segments
+                      label="Reihenfolge im Eingang"
+                      testId="inbox-order"
+                      value={inboxNewest ? "new" : "old"}
+                      options={[["new", "Neueste zuerst"], ["old", "Älteste zuerst"]]}
+                      onChange={(v) => setInboxNewest(v === "new")}
+                    />
                   )}
-                  {query && (
-                    <label className="display-row">
-                      <span>Erledigte einbeziehen</span>
-                      <input type="checkbox" checked={includeDone} onChange={(e) => setIncludeDone(e.target.checked)} />
-                    </label>
-                  )}
-                  <div className="display-title">Filter</div>
-                  <MultiCheck
-                    label="Status"
-                    testId="filter-status"
-                    value={filter.status ?? []}
-                    options={[["open", "offen"], ["in-progress", "in Arbeit"], ["done", "erledigt"]]}
-                    onChange={(v) => setF("status", v.length ? v : "")}
-                  />
-                  <MultiCheck
-                    label="Priorität"
+                  {query && <Chips label="Suche" testId="include-done" value={includeDone ? ["yes"] : []} options={[["yes", "Erledigte einbeziehen"]]} onToggle={() => setIncludeDone((x) => !x)} />}
+                  <Chips label={T.fields.status} testId="filter-status" value={filter.status ?? []} options={entries(T.status)} onToggle={(v) => setF("status", toggled(filter.status, v))} />
+                  <Chips
+                    label={T.fields.priority}
                     testId="filter-priority"
                     value={filter.priority ?? []}
-                    options={[["high", "hoch"], ["normal", "normal"], ["low", "niedrig"], ["none", "keine"]]}
-                    onChange={(v) => setF("priority", v.length ? v : "")}
+                    options={(["high", "normal", "low", "none"] as Priority[]).map((x) => [x, T.priority[x]] as const)}
+                    onToggle={(v) => setF("priority", toggled(filter.priority, v))}
                   />
-                  <label className="display-row">
-                    <span>Eingang</span>
-                    <select value={filter.inbox ?? "any"} onChange={(e) => setF("inbox", e.target.value as Filter["inbox"])} data-testid="filter-inbox">
-                      <option value="any">egal</option>
-                      <option value="yes">ja</option>
-                      <option value="no">nein</option>
-                    </select>
-                  </label>
-                  <label className="display-row">
-                    <span>Frist</span>
-                    <select
-                      value={typeof filter.due === "object" ? "range" : (filter.due ?? "any")}
-                      onChange={(e) => setF("due", (e.target.value === "range" ? { from: idx.today.toString(), to: idx.today.add({ days: 30 }).toString() } : e.target.value) as never)}
-                      data-testid="filter-due"
-                    >
-                      <option value="any">egal</option>
-                      <option value="none">keine</option>
-                      <option value="overdue">überfällig</option>
-                      <option value="today">heute</option>
-                      <option value="next7">nächste 7 Tage</option>
-                      <option value="range">Zeitraum …</option>
-                    </select>
-                  </label>
-                  {typeof filter.due === "object" && <RangeInputs value={filter.due} onChange={(r) => setF("due", r as never)} />}
-                  <label className="display-row">
-                    <span>Geplant</span>
-                    <select
-                      value={typeof filter.scheduled === "object" ? "range" : (filter.scheduled ?? "any")}
-                      onChange={(e) => setF("scheduled", (e.target.value === "range" ? { from: idx.today.toString(), to: idx.today.add({ days: 30 }).toString() } : e.target.value) as never)}
-                    >
-                      <option value="any">egal</option>
-                      <option value="none">keine</option>
-                      <option value="earlier">früher eingeplant</option>
-                      <option value="today">heute</option>
-                      <option value="next7">nächste 7 Tage</option>
-                      <option value="range">Zeitraum …</option>
-                    </select>
-                  </label>
-                  {typeof filter.scheduled === "object" && <RangeInputs value={filter.scheduled} onChange={(r) => setF("scheduled", r as never)} />}
-                  <label className="display-row">
-                    <span>Wiederholung</span>
-                    <select value={filter.recurrence ?? "any"} onChange={(e) => setF("recurrence", e.target.value as never)}>
-                      <option value="any">egal</option>
-                      <option value="none">keine</option>
-                      <option value="calendar">Kalender</option>
-                      <option value="completion">ab Erledigung</option>
-                      <option value="invalid">fehlerhaft</option>
-                    </select>
-                  </label>
+                  <Chips
+                    label={T.fields.inbox}
+                    testId="filter-inbox"
+                    value={filter.inbox ? [filter.inbox] : []}
+                    options={entries(INBOX_FILTER)}
+                    onToggle={(v) => setF("inbox", v === filter.inbox ? "" : v)}
+                  />
+                  <Chips
+                    label={T.fields.due}
+                    testId="filter-due"
+                    value={filter.due ? [dateKey(filter.due)] : []}
+                    options={entries(DUE_FILTER)}
+                    onToggle={(v) => setF("due", v === dateKey(filter.due) ? "" : v === "range" ? next30(idx.today) : (v as DueFilter))}
+                  />
+                  {typeof filter.due === "object" && <RangeInputs value={filter.due} onChange={(r) => setF("due", r)} />}
+                  <Chips
+                    label={T.fields.scheduled}
+                    testId="filter-scheduled"
+                    value={filter.scheduled ? [dateKey(filter.scheduled)] : []}
+                    options={entries(SCHEDULED_FILTER)}
+                    onToggle={(v) => setF("scheduled", v === dateKey(filter.scheduled) ? "" : v === "range" ? next30(idx.today) : (v as ScheduledFilter))}
+                  />
+                  {typeof filter.scheduled === "object" && <RangeInputs value={filter.scheduled} onChange={(r) => setF("scheduled", r)} />}
+                  <Chips
+                    label="Wiederholung"
+                    testId="filter-recurrence"
+                    value={filter.recurrence ? [filter.recurrence] : []}
+                    options={entries(RECURRENCE_FILTER)}
+                    onToggle={(v) => setF("recurrence", v === filter.recurrence ? "" : v)}
+                  />
                   {activeDisplay > 0 && (
                     <button
                       className="display-reset"
@@ -934,6 +871,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                         setFilter({});
                         setSort("default");
                       }}
+                      data-testid="filters-reset"
                     >
                       Zurücksetzen
                     </button>
@@ -944,12 +882,13 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
           )}
         </header>
         <div className="scroll">
-          <div className={`page${devPage && openDev ? " page-wide" : ""}`}>
+          <div ref={pageRef} className={`page${devPage && openDev ? " page-wide" : ""}`}>
             {!listsPage && !wastePage && !devPage && <h1 className="page-title">{viewTitle}</h1>}
             {listView && (
               <div className="page-count">
                 <IconTasks size={16} />
                 {flat.length === 1 ? "1 Aufgabe" : `${flat.length} Aufgaben`}
+                <ActiveFilters items={activeFilters(filter, (k) => setF(k, ""))} />
               </div>
             )}
             {state.unverified && !state.loading && !state.scanProgress && <div className="banner">{T.unverified}</div>}
@@ -972,6 +911,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                 repo={repo}
                 idx={idx}
                 opts={listOpts}
+                activeFilter={listFilterChip}
                 openRef={openList}
                 onOpen={setOpenList}
                 startAdding={addList}
@@ -988,6 +928,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                 repo={repo}
                 idx={idx}
                 opts={devOpts}
+                activeFilter={listFilterChip}
                 itemOpts={devItemOpts}
                 openRef={openDev}
                 onOpen={setOpenDev}
@@ -1011,7 +952,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
             ) : (
               <>
               {wasteTask && <WasteHead view={wasteTask} onBack={() => setOpenWaste(null)} onEditLead={() => setEditLead(true)} />}
-              <div className="list" role="listbox" aria-label="Aufgaben" data-testid="list">
+              <div ref={listRef} className="list" role="listbox" aria-label="Aufgaben" data-testid="list">
                 {shown.map((s, i) =>
                   s.items.length ? (
                     <div key={i} className="group" data-testid={`section-${i}`}>
@@ -1031,6 +972,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                           key={v.task.ref}
                           view={v}
                           selected={v.task.ref === selected}
+                          fresh={v.task.ref === fresh}
                           today={idx.today}
                           tz={tz}
                           phase={completion.phase(v.task.ref)}
@@ -1093,20 +1035,22 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
         </div>
       </main>
       {open && selectedView && (
-        <Detail
-          key={selectedView.task.ref}
-          repo={repo}
-          view={selectedView}
-          today={idx.today}
-          draftText={state.drafts.find((d) => d.ref === selectedView.task.ref)?.text ?? null}
-          draftConflict={!!state.drafts.find((d) => d.ref === selectedView.task.ref)?.conflictHash}
-          focusField={focusField}
-          onOutcome={notify}
-          onClose={() => setOpen(false)}
-          onToggle={() => toggleDone(selectedView)}
-          onPrev={selIndex > 0 ? () => selectIndex(selIndex - 1) : undefined}
-          onNext={selIndex >= 0 && selIndex < flat.length - 1 ? () => selectIndex(selIndex + 1) : undefined}
-        />
+        <ModalBack className="detail-back" onClose={() => setOpen(false)}>
+          <Detail
+            key={selectedView.task.ref}
+            repo={repo}
+            view={selectedView}
+            today={idx.today}
+            draftText={state.drafts.find((d) => d.ref === selectedView.task.ref)?.text ?? null}
+            draftConflict={!!state.drafts.find((d) => d.ref === selectedView.task.ref)?.conflictHash}
+            focusField={focusField}
+            onOutcome={notify}
+            onClose={() => setOpen(false)}
+            onToggle={() => toggleDone(selectedView)}
+            onPrev={selIndex > 0 ? () => selectIndex(selIndex - 1) : undefined}
+            onNext={selIndex >= 0 && selIndex < flat.length - 1 ? () => selectIndex(selIndex + 1) : undefined}
+          />
+        </ModalBack>
       )}
       {capture && (
         <Capture
@@ -1117,7 +1061,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
             setCapture(false);
             setCaptureAgain(null);
             // Die Aufgabe steht sofort in der Liste; geschrieben wird im Hintergrund (4.4).
-            void repo.create({ title, note }, (ref) => edit && openTask(ref)).then((o) => {
+            void repo.create({ title, note }, (ref) => (edit ? openTask(ref) : setFresh(ref))).then((o) => {
               notify(o, "Erfasst im Eingang");
               if (o.status !== "ok" && o.status !== "noop") {
                 setCaptureAgain({ title, note });
@@ -1181,7 +1125,7 @@ const SHORTCUTS: [string, string][] = [
 function Help({ onClose }: { onClose(): void }) {
   const ref = useDialog<HTMLDivElement>(onClose);
   return (
-    <div className="modal-back" onClick={onClose}>
+    <ModalBack onClose={onClose}>
       <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-label="Tastenkürzel" onClick={(e) => e.stopPropagation()} data-testid="help-dialog">
         <div className="modal-head">
           <h2>Tastenkürzel</h2>
@@ -1202,7 +1146,7 @@ function Help({ onClose }: { onClose(): void }) {
           </tbody>
         </table>
       </div>
-    </div>
+    </ModalBack>
   );
 }
 
@@ -1215,34 +1159,38 @@ function RangeInputs({ value, onChange }: { value: { from: string; to: string };
   );
 }
 
-/** Mehrfachauswahl eines Filtermerkmals: ODER innerhalb, UND zu den anderen Merkmalen (4.3). */
-function MultiCheck<V extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  testId,
-}: {
-  label: string;
-  value: V[];
-  options: [V, string][];
-  onChange(v: V[]): void;
-  testId: string;
-}) {
+const entries = <V extends string>(labels: Record<V, string>) => Object.entries(labels) as [V, string][];
+/** Mehrfachauswahl eines Merkmals: ODER innerhalb, UND zu den anderen Merkmalen (4.3). Leer heißt egal. */
+const toggled = <V extends string>(cur: V[] | undefined, v: V): V[] | "" => {
+  const next = cur?.includes(v) ? cur.filter((x) => x !== v) : [...(cur ?? []), v];
+  return next.length ? next : "";
+};
+
+const INBOX_FILTER = { yes: "Im Eingang", no: "Einsortiert" };
+const DUE_FILTER = { overdue: "Überfällig", today: "Heute", next7: "Nächste 7 Tage", none: "Ohne Frist", range: "Zeitraum …" };
+const SCHEDULED_FILTER = { earlier: "Früher eingeplant", today: "Heute", next7: "Nächste 7 Tage", none: "Nicht geplant", range: "Zeitraum …" };
+const RECURRENCE_FILTER = { calendar: "Nach Kalender", completion: "Ab Erledigung", none: "Keine", invalid: "Fehlerhaft" };
+
+type DateRange = { from: string; to: string };
+const dateKey = <V extends string>(f: V | DateRange | undefined) => (typeof f === "object" ? "range" : f) as Exclude<V, "any"> | "range";
+const next30 = (today: Temporal.PlainDate): DateRange => ({ from: today.toString(), to: today.add({ days: 30 }).toString() });
+
+/** Aktive Filter als entfernbare Chips über der Liste (4.3) */
+function activeFilters(f: Filter, clear: (k: keyof Filter) => void): ActiveFilter[] {
+  const out: ActiveFilter[] = [];
+  const add = (key: keyof Filter, label: string, value: string) => out.push({ key, text: `${label}: ${value}`, onRemove: () => clear(key) });
+  const range = (r: DateRange) => [r.from, r.to].map((d) => formatGermanDate(Temporal.PlainDate.from(d))).join(" – ");
+  if (f.status) add("status", T.fields.status, f.status.map((x) => T.status[x]).join(", "));
+  if (f.priority) add("priority", T.fields.priority, f.priority.map((x) => T.priority[x]).join(", "));
+  if (f.inbox && f.inbox !== "any") add("inbox", T.fields.inbox, INBOX_FILTER[f.inbox]);
+  if (f.due && f.due !== "any") add("due", T.fields.due, typeof f.due === "object" ? range(f.due) : DUE_FILTER[f.due]);
+  if (f.scheduled && f.scheduled !== "any") add("scheduled", T.fields.scheduled, typeof f.scheduled === "object" ? range(f.scheduled) : SCHEDULED_FILTER[f.scheduled]);
+  if (f.recurrence && f.recurrence !== "any") add("recurrence", "Wiederholung", RECURRENCE_FILTER[f.recurrence]);
+  return out;
+}
+
+function Direction({ desc, onChange, testId }: { desc: boolean; onChange(desc: boolean): void; testId: string }) {
   return (
-    <fieldset className="multicheck" data-testid={testId}>
-      <legend>{label}</legend>
-      {options.map(([v, l]) => (
-        <label key={v}>
-          <input
-            type="checkbox"
-            checked={value.includes(v)}
-            onChange={(e) => onChange(e.target.checked ? [...value, v] : value.filter((x) => x !== v))}
-            data-testid={`${testId}-${v}`}
-          />{" "}
-          {l}
-        </label>
-      ))}
-    </fieldset>
+    <Segments label="Richtung" testId={testId} value={desc ? "desc" : "asc"} options={[["asc", "Aufsteigend"], ["desc", "Absteigend"]]} onChange={(v) => onChange(v === "desc")} />
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "@markdoist/app";
 import { describeOccurrence, parseKey, Temporal, type Series, type Task, type TaskAction, type Weekday } from "@markdoist/core";
 import { clock } from "../repo";
+import { ModalBack } from "../motion";
 
 const WD: [Weekday, string][] = [
   ["MO", "Mo"],
@@ -54,7 +55,7 @@ export function RecurrenceEditor({ task, series, continueSeries, today, defaultF
     set("weekdays", f.weekdays.includes(d) ? f.weekdays.filter((x) => x !== d) : [...f.weekdays, d]);
 
   return (
-    <div className="modal-back" onClick={onCancel}>
+    <ModalBack onClose={onCancel}>
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Wiederholung" onClick={(e) => e.stopPropagation()} data-testid="recurrence-editor">
         <h2>{continueSeries ? "Serie mit neuer Regel fortsetzen" : "Wiederholung"}</h2>
         <div className="fields" style={{ padding: 0 }}>
@@ -264,6 +265,6 @@ export function RecurrenceEditor({ task, series, continueSeries, today, defaultF
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }

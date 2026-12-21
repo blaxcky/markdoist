@@ -1,5 +1,5 @@
 // Programmieren (4.8, 4.10): Listen je App, Einträge als eigene Dateien mit Notiz. Übersicht und Board.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { T, ageDays, createDevItemFromText, fillPendingTitles, notePlainText, startDevWorkAction, suggestDevTitle, toggleDoneAction, trashDevList, trashDoneDevItems, type CompletionPhase, type Outcome, type Repository } from "@markdoist/app";
 import { DEV_DONE_LIMIT, devBoardView, devIndex, devItemsOf, devListProgress, devListsView, type DevItemOptions, type DevType, type DevTypeFilter, type Index, type ListOptions, type TaskView } from "@markdoist/core";
 import { suggestTitleAuto } from "../bridge";
@@ -8,6 +8,7 @@ import { Menu, MenuItem } from "./Menu";
 import { useCompletionFlow } from "../completion";
 import { useDialog } from "../dialog";
 import { IconChevronDown, IconDots, IconPencil, IconPlus, IconTrash, IconCode } from "./Icons";
+import { ModalBack } from "../motion";
 
 /** Schlüssel der Gruppe „Ohne Liste“ anstelle einer Listenreferenz */
 export const DEV_ORPHANS = "::ohne-liste";
@@ -17,6 +18,8 @@ interface Props {
   idx: Index;
   /** Sortierung und Filter der Übersicht */
   opts: ListOptions;
+  /** aktiver Filter als entfernbarer Chip neben der Anzahl (4.3) */
+  activeFilter?: ReactNode;
   /** Sortierung der Einträge einer Liste */
   itemOpts: DevItemOptions;
   /** geöffnete Liste, `DEV_ORPHANS` oder null für die Übersicht */
@@ -30,14 +33,14 @@ interface Props {
   onStartedAdding?(): void;
 }
 
-export function Dev({ repo, idx, opts, itemOpts, openRef, onOpen, onOpenItem, onOutcome, startAdding, onStartedAdding }: Props) {
+export function Dev({ repo, idx, opts, activeFilter, itemOpts, openRef, onOpen, onOpenItem, onOutcome, startAdding, onStartedAdding }: Props) {
   // Eine geöffnete Liste bleibt offen, auch wenn der Filter sie inzwischen ausblendet.
   if (openRef === DEV_ORPHANS)
     return <DevDetail repo={repo} idx={idx} list={null} itemOpts={itemOpts} onBack={() => onOpen(null)} onOpenItem={onOpenItem} onOutcome={onOutcome} />;
   const open = openRef ? devIndex(idx).lists.find((v) => v.task.ref === openRef) : undefined;
   if (open)
     return <DevDetail key={open.task.ref} repo={repo} idx={idx} list={open} itemOpts={itemOpts} onBack={() => onOpen(null)} onOpenItem={onOpenItem} onOutcome={onOutcome} />;
-  return <DevOverview repo={repo} idx={idx} lists={devListsView(idx, opts)} filter={opts.filter} onOpen={onOpen} onOutcome={onOutcome} startAdding={startAdding} onStartedAdding={onStartedAdding} />;
+  return <DevOverview repo={repo} idx={idx} lists={devListsView(idx, opts)} filter={opts.filter} activeFilter={activeFilter} onOpen={onOpen} onOutcome={onOutcome} startAdding={startAdding} onStartedAdding={onStartedAdding} />;
 }
 
 function DevOverview({
@@ -45,6 +48,7 @@ function DevOverview({
   idx,
   lists,
   filter,
+  activeFilter,
   onOpen,
   onOutcome,
   startAdding,
@@ -54,6 +58,7 @@ function DevOverview({
   idx: Index;
   lists: TaskView[];
   filter: ListOptions["filter"];
+  activeFilter?: ReactNode;
   onOpen(ref: string): void;
   onOutcome(o: Outcome, label?: string): void;
   startAdding?: boolean;
@@ -83,6 +88,7 @@ function DevOverview({
       <div className="page-count">
         <IconCode size={16} />
         {lists.length === 1 ? "1 Liste" : `${lists.length} Listen`}
+        {activeFilter}
       </div>
       <div className="list" data-testid="dev-lists">
         {lists.map((v) => (
@@ -603,8 +609,8 @@ function DevCard({
 function ConfirmDelete({ title, count, onCancel, onConfirm }: { title: string; count: number; onCancel(): void; onConfirm(): void }) {
   const ref = useDialog<HTMLDivElement>(onCancel);
   return (
-    <div className="modal-back" onClick={onCancel}>
-      <div ref={ref} className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={T.dev.deleteList}>
+    <ModalBack onClose={onCancel}>
+      <div ref={ref} className="modal" role="dialog" aria-modal="true" aria-label={T.dev.deleteList}>
         <h2>{T.dev.deleteList}</h2>
         <p>{T.dev.deleteConfirm(title, count)} Einzelne Dateien lassen sich dort wiederherstellen.</p>
         <div className="buttons">
@@ -616,6 +622,6 @@ function ConfirmDelete({ title, count, onCancel, onConfirm }: { title: string; c
           </button>
         </div>
       </div>
-    </div>
+    </ModalBack>
   );
 }
