@@ -13,6 +13,8 @@ export interface CaptureDraft {
 export interface QuickDate {
   /** erkannter Text, wie er im Titel steht */
   phrase: string;
+  /** Position von `phrase` im Titel, für die Hervorhebung im Eingabefeld */
+  at: number;
   /** Titel ohne den erkannten Text */
   title: string;
   /** Frist; bei einer Serie null, sie ergibt sich aus der Regel */
@@ -133,7 +135,7 @@ export function findQuickDate(title: string, today: Temporal.PlainDate, ignored:
       if (!/[\p{L}\p{N}]/u.test(rest)) continue;
       const series = hit.form ? specFromForm(hit.form) : null;
       const rule = series ? parseRule(series.rule) : null;
-      return { phrase, title: rest, due: hit.due ?? null, series, seriesText: rule?.status === "ok" ? describeRule(rule.rule) : null };
+      return { phrase, at, title: rest, due: hit.due ?? null, series, seriesText: rule?.status === "ok" ? describeRule(rule.rule) : null };
     }
   }
   return null;

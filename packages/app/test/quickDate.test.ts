@@ -69,6 +69,14 @@ describe("Termine im Titel erkennen (4.14)", () => {
     expect(due("jeden Monat sichern", Temporal.PlainDate.from("2026-10-31"))![1]).toBe("FREQ=MONTHLY;BYMONTHDAY=-1");
   });
 
+  it("nennt die Stelle im Titel, ohne den Leerraum davor", () => {
+    for (const title of ["heute Müll", "Müll  heute", "Müll bis Freitag weg", "Übung jeden Tag"]) {
+      const q = findQuickDate(title, today)!;
+      expect(title.slice(q.at, q.at + q.phrase.length)).toBe(q.phrase);
+      expect(q.phrase).toBe(q.phrase.trim());
+    }
+  });
+
   it("abgewählt bleibt der Text im Titel; nach dem Löschen gilt die Erkennung wieder", () => {
     const draft = { title: "Heute Show sehen", note: "", ignored: ["heute"] };
     expect(captureTask(draft, today)).toEqual({ title: "Heute Show sehen", note: "" });

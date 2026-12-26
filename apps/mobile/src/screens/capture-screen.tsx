@@ -98,6 +98,7 @@ export function CaptureScreen() {
     <CaptureSheet
       value={title}
       onChangeText={setTitle}
+      highlight={quick && { at: quick.at, length: quick.phrase.length }}
       placeholder="Aufgabenname"
       onSubmit={() => submit(false)}
       ready={ready}

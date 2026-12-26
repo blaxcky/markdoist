@@ -1,6 +1,6 @@
 // Schnellerfassung (4.1): nur Titel nötig, Notiz optional; landet ohne Termin im Eingang.
 // Termine im Titel („heute“, „jeden Tag“) werden erkannt und stehen als abwählbarer Chip in der Fußzeile (4.14).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { appendDictation, appendTitle, findQuickDate, keepIgnored, T, type CaptureDraft, type DictationErrorKind } from "@markdoist/app";
 import { todayOf } from "@markdoist/core";
 import { DictateButton } from "./DictateButton";
@@ -28,7 +28,13 @@ export function Capture({ initial, onCancel, onCapture, onDictationError }: Prop
   const quick = findQuickDate(title, today, ignored);
   const quickText = quick && (quick.due ? dateLabel({ kind: "date", date: quick.due, raw: "" }, today, c.timeZone).text : (quick.seriesText ?? T.capture.series));
   const input = useRef<HTMLTextAreaElement>(null);
+  const marks = useRef<HTMLDivElement>(null);
   useEffect(() => input.current?.focus(), []);
+  // Sehr lange Titel scrollen im Feld; die Pille läuft mit.
+  const syncMarks = () => {
+    if (marks.current && input.current) marks.current.scrollTop = input.current.scrollTop;
+  };
+  useLayoutEffect(syncMarks);
   // Je ein Mikrofon für Titel (roh) und Beschreibung (bereinigt), 4.13; solange eines läuft, ist das andere ausgeblendet.
   const [dictBusy, setDictBusy] = useState<"title" | "note" | null>(null);
   const busyFor = (target: "title" | "note") => (busy: boolean) => setDictBusy((x) => (busy ? target : x === target ? null : x));
@@ -54,7 +60,27 @@ export function Capture({ initial, onCancel, onCapture, onDictationError }: Prop
         <div className="qa-body">
           {/* Mehrzeilig, damit lange Titel umbrechen; Enter erfasst, eingefügte Zeilenumbrüche werden zu Leerzeichen. */}
           <div className="qa-row">
-            <textarea ref={input} className="qa-title" rows={1} placeholder="Was ist zu tun?" value={title} onChange={(e) => setTitle(e.target.value.replace(/[ \t]*[\r\n]+[ \t]*/g, " "))} data-testid="capture-title" aria-label="Titel" />
+            <div className="qa-titlebox">
+              {/* Gleicher Text unsichtbar hinter dem Feld: hinterlegt den erkannten Termin als Pille (4.14). */}
+              {quick && (
+                <div ref={marks} className="qa-title qa-marks" aria-hidden="true">
+                  {title.slice(0, quick.at)}
+                  <mark data-testid="capture-mark">{quick.phrase}</mark>
+                  {title.slice(quick.at + quick.phrase.length)}
+                </div>
+              )}
+              <textarea
+                ref={input}
+                className="qa-title"
+                rows={1}
+                placeholder="Was ist zu tun?"
+                value={title}
+                onChange={(e) => setTitle(e.target.value.replace(/[ \t]*[\r\n]+[ \t]*/g, " "))}
+                onScroll={syncMarks}
+                data-testid="capture-title"
+                aria-label="Titel"
+              />
+            </div>
             {dictBusy !== "note" && (
               <DictateButton
                 testId="capture-dictate-title"

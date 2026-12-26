@@ -144,6 +144,12 @@ test("Termin im Titel erkennen: „heute“, „jeden Tag“, abwählen (4.14, A
   await page.keyboard.press("n");
   await title.fill("heute Müll rausbringen");
   await expect(chip).toHaveText(/Heute/);
+  // Das erkannte Wort ist im Titelfeld hinterlegt, deckungsgleich mit dem Feld.
+  const mark = page.getByTestId("capture-mark");
+  await expect(mark).toHaveText("heute");
+  const [m, f] = [(await mark.boundingBox())!, (await title.boundingBox())!];
+  expect(Math.abs(m.x - f.x)).toBeLessThan(1);
+  expect(m.width).toBeLessThan(f.width / 2);
   await title.press("Enter");
   await expect(row("Müll rausbringen")).toBeVisible(); // steht in Heute
   await expect.poll(() => file("Müll rausbringen.md").catch(() => "")).toMatch(/^due: 2026-10-12$/m);
@@ -162,6 +168,7 @@ test("Termin im Titel erkennen: „heute“, „jeden Tag“, abwählen (4.14, A
   await title.fill("Heute Show sehen");
   await page.getByTestId("capture-date-dismiss").click();
   await expect(chip).toHaveCount(0);
+  await expect(page.getByTestId("capture-mark")).toHaveCount(0);
   await expect(title).toBeFocused();
   await title.press("Enter");
   await expect.poll(() => file("Heute Show sehen.md").catch(() => "")).toContain("title: Heute Show sehen");

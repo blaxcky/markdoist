@@ -1519,9 +1519,38 @@ kbd {
   align-items: flex-start;
   gap: 8px;
 }
-.quick-add .qa-row > textarea {
+.quick-add .qa-row > textarea,
+.quick-add .qa-titlebox {
   flex: 1;
   min-width: 0;
+}
+/* Erkannter Termin im Titel (4.14): Ebene hinter dem Feld mit demselben Umbruch */
+.quick-add .qa-titlebox {
+  position: relative;
+}
+.quick-add .qa-titlebox > textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.quick-add .qa-marks {
+  position: absolute;
+  /* seitlich etwas breiter, sonst schneidet das Scrollfeld die Pille am Zeilenanfang ab */
+  inset: 0 -3px;
+  padding: 0 3px !important;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+/* Der Rand ist ein Schatten, damit die Pille den Text nicht verschiebt. */
+.quick-add .qa-marks mark {
+  --pill: color-mix(in srgb, var(--tone-today) 20%, transparent);
+  color: transparent;
+  background: var(--pill);
+  box-shadow: 0 0 0 2px var(--pill);
+  border-radius: 5px;
+  box-decoration-break: clone;
 }
 .quick-add .qa-row > .dictate-bar {
   flex-basis: 100%;

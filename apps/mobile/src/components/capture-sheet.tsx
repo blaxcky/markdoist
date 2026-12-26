@@ -12,6 +12,8 @@ import { PlusIcon } from "./icons";
 interface Props {
   value: string;
   onChangeText(text: string): void;
+  /** Hinterlegte Stelle im Text, z. B. der erkannte Termin (4.14); null = gerade keine. Nur setzen, wenn das Feld sie braucht. */
+  highlight?: { at: number; length: number } | null;
   placeholder: string;
   onSubmit(): void;
   /** Senden möglich (Text vorhanden, kein Schreiben im Gang) */
@@ -36,7 +38,7 @@ interface Props {
   panel?: ReactNode;
 }
 
-export function CaptureSheet({ value, onChangeText, placeholder, onSubmit, ready, keepOpen, extra, chips, accessibilityLabel, paragraphs, submitLabel, testID, heading, panel }: Props) {
+export function CaptureSheet({ value, onChangeText, highlight, placeholder, onSubmit, ready, keepOpen, extra, chips, accessibilityLabel, paragraphs, submitLabel, testID, heading, panel }: Props) {
   const c = useTheme();
   const nav = useNavigation();
   // Ohne Tastatur Abstand zur Gestenleiste halten (randlose Darstellung).
@@ -97,7 +99,8 @@ export function CaptureSheet({ value, onChangeText, placeholder, onSubmit, ready
           autoFocus
           placeholder={placeholder}
           placeholderTextColor={c.muted}
-          value={value}
+          // Mit Hervorhebung kommt der Text als Kinder statt als `value`, nur so sind Teile davon gestaltbar.
+          value={highlight === undefined ? value : undefined}
           // Mehrzeilig, damit lange Titel umbrechen und ganz sichtbar bleiben. Enter sendet weiterhin;
           // eingefügte Zeilenumbrüche werden zu Leerzeichen, der Titel bleibt eine Zeile.
           multiline
@@ -116,7 +119,15 @@ export function CaptureSheet({ value, onChangeText, placeholder, onSubmit, ready
           }
           testID={testID.input}
           accessibilityLabel={accessibilityLabel ?? (heading ? placeholder : undefined)}
-        />
+        >
+          {highlight === undefined ? undefined : (
+            <Text>
+              {highlight ? value.slice(0, highlight.at) : value}
+              {highlight ? <Text style={{ backgroundColor: `${c.toneToday}38` }}>{value.slice(highlight.at, highlight.at + highlight.length)}</Text> : null}
+              {highlight ? value.slice(highlight.at + highlight.length) : null}
+            </Text>
+          )}
+        </TextInput>
         {heading?.hint && !panel ? <Text style={{ color: c.muted, fontSize: 13, marginTop: 8, marginHorizontal: 4 }}>{heading.hint}</Text> : null}
         </View>
         {extra}

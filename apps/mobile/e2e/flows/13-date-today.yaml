@@ -58,6 +58,9 @@ appId: de.markdoist.aufgaben
 - inputText: "Maestro Quick heute"
 - assertVisible:
     id: capture-date
+- assertVisible:
+    id: capture-title
+    text: "Maestro Quick heute"
 - tapOn:
     id: capture-date
 - assertNotVisible:
