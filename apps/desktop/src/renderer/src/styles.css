@@ -40,6 +40,7 @@
   --p3-bg: rgba(36, 111, 224, 0.1);
   --p4: #999999;
   --today-icon-fg: #ffffff;
+  --date-mark: #fde7d8;
   --done-bg: #e3f1e6;
   --done-fg: #056b20;
   /* Arten eines Programmier-Eintrags (4.10) */
@@ -99,6 +100,7 @@
   --p3-bg: rgba(82, 151, 255, 0.12);
   --p4: #808080;
   --today-icon-fg: #282828;
+  --date-mark: #523620;
   --done-bg: #1e3b25;
   --done-fg: #7bd88f;
   color-scheme: dark;
@@ -1545,10 +1547,9 @@ kbd {
 }
 /* Der Rand ist ein Schatten, damit die Pille den Text nicht verschiebt. */
 .quick-add .qa-marks mark {
-  --pill: color-mix(in srgb, var(--tone-today) 20%, transparent);
   color: transparent;
-  background: var(--pill);
-  box-shadow: 0 0 0 2px var(--pill);
+  background: var(--date-mark);
+  box-shadow: 0 0 0 2px var(--date-mark);
   border-radius: 5px;
   box-decoration-break: clone;
 }

@@ -123,7 +123,7 @@ export function CaptureSheet({ value, onChangeText, highlight, placeholder, onSu
           {highlight === undefined ? undefined : (
             <Text>
               {highlight ? value.slice(0, highlight.at) : value}
-              {highlight ? <Text style={{ backgroundColor: `${c.toneToday}38` }}>{value.slice(highlight.at, highlight.at + highlight.length)}</Text> : null}
+              {highlight ? <Text style={{ backgroundColor: c.dateMark }}>{value.slice(highlight.at, highlight.at + highlight.length)}</Text> : null}
               {highlight ? value.slice(highlight.at + highlight.length) : null}
             </Text>
           )}

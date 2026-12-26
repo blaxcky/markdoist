@@ -13,6 +13,8 @@ export const light = {
   primary: "#DC4C3E",
   onPrimary: "#FFFFFF",
   primaryContainer: "#FFE8DE",
+  /** erkannter Termin im Titelfeld (4.14) */
+  dateMark: "#FDE7D8",
   danger: "#D1453B",
   warn: "#AD6200",
   badge: "#EFEAE5",
@@ -61,6 +63,8 @@ export const dark: typeof light = {
   primary: "#E2584C",
   onPrimary: "#FFFFFF",
   primaryContainer: "#47302B",
+  /** erkannter Termin im Titelfeld (4.14) */
+  dateMark: "#523620",
   danger: "#FF7066",
   warn: "#FF9A14",
   badge: "#333333",
