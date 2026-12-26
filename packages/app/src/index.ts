@@ -20,3 +20,4 @@ export * from "./dictation";
 export * from "./claude";
 export * from "./localModel";
 export * from "./sideNav";
+export * from "./quickDate";

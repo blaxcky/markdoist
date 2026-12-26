@@ -138,6 +138,36 @@ test("Frist setzen: Heute und Geplant statt Eingang, inbox bleibt (AK-02)", asyn
   await expect(row("Neue Frist")).toBeVisible();
 });
 
+test("Termin im Titel erkennen: „heute“, „jeden Tag“, abwählen (4.14, AK-58)", async () => {
+  const title = page.getByTestId("capture-title");
+  const chip = page.getByTestId("capture-date");
+  await page.keyboard.press("n");
+  await title.fill("heute Müll rausbringen");
+  await expect(chip).toHaveText(/Heute/);
+  await title.press("Enter");
+  await expect(row("Müll rausbringen")).toBeVisible(); // steht in Heute
+  await expect.poll(() => file("Müll rausbringen.md").catch(() => "")).toMatch(/^due: 2026-10-12$/m);
+  expect(await file("Müll rausbringen.md")).toContain("inbox: true");
+
+  await page.keyboard.press("n");
+  await title.fill("Tabletten nehmen jeden Tag");
+  await expect(chip).toHaveText(/täglich/);
+  await title.press("Enter");
+  await expect(row("Tabletten nehmen")).toBeVisible();
+  await expect.poll(() => file("Tabletten nehmen.md").catch(() => "")).toMatch(/^recurrence: FREQ=DAILY$/m);
+  expect(await file("Tabletten nehmen.md")).toMatch(/^due: 2026-10-12$/m);
+
+  // Abgewählt bleibt das Wort im Titel und die Aufgabe ohne Termin.
+  await page.keyboard.press("n");
+  await title.fill("Heute Show sehen");
+  await page.getByTestId("capture-date-dismiss").click();
+  await expect(chip).toHaveCount(0);
+  await expect(title).toBeFocused();
+  await title.press("Enter");
+  await expect.poll(() => file("Heute Show sehen.md").catch(() => "")).toContain("title: Heute Show sehen");
+  expect(await file("Heute Show sehen.md")).not.toMatch(/^due:/m);
+});
+
 test("Erledigen per Leertaste und Aufgaben-Undo stellt exakt wieder her", async () => {
   const before = await file("Zahnarzt.md");
   await row("Zahnarzttermin vereinbaren").click();

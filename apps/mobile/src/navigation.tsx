@@ -51,7 +51,7 @@ export type RootStack = {
   /** eine Abfuhrart (4.7) */
   WasteType: { ref: string };
   /** Startwerte: Erfassung erneut öffnen, wenn das Schreiben im Hintergrund scheiterte (7.6) */
-  Capture: { title?: string; note?: string } | undefined;
+  Capture: { title?: string; note?: string; ignored?: string[] } | undefined;
   /** `dev`: Eintrag einer Programmier-Liste (4.8) statt Listeneintrag */
   AddItem: { ref: string; dev?: boolean };
   /** „Checkliste einfügen“ in eine Liste (4.11) */

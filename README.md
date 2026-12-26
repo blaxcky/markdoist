@@ -21,6 +21,8 @@ Jeder Push auf `main` erzeugt ein [GitHub-Release](https://github.com/blaxcky/ma
 
 **Ansichten:** Eingang (neu Erfasstes), Heute (Fällig, heute eingeplant, früher eingeplant), Alle offenen, Erledigt; „Probleme“ erscheint nur bei Bedarf (ungültige Dateien, Konfliktkopien, Wiederherstellungsfälle, verwaiste Entwürfe).
 
+**Termine beim Erfassen:** „heute“, „morgen“, „bis Freitag“ oder „in 3 Tagen“ im Titel setzen die Frist, „jeden Tag“, „jeden Montag“ oder „alle 2 Wochen“ legen eine Wiederholung an. Der erkannte Termin steht als Chip unter dem Titel und lässt sich dort abwählen.
+
 **Desktop-Tastenkürzel:**
 
 | Taste | Wirkung |

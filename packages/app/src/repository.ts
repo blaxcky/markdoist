@@ -841,7 +841,20 @@ export class Repository {
     if (block) return block;
     if (!input.title.trim()) return { status: "blocked", message: "Titel fehlt" };
     const ctx = this.ctx();
-    const { id, text } = newTaskText(input, ctx);
+    const { id, text: plain } = newTaskText(input, ctx);
+    let text = plain;
+    let seriesData: Record<string, YamlValue> = {};
+    if (input.series && !input.kind) {
+      // Aufgabe samt Serie in einem Schreibvorgang (4.14), mit denselben Feldern wie der Wiederholungseditor.
+      const made = readTaskFile({ ref: "tasks/neu.md", name: "neu.md", text, hash: hashText(text), mtime: null });
+      if (made.kind !== "task") return { status: "error", message: "Selbstprüfung fehlgeschlagen – nichts geschrieben" };
+      const plan = planAction(made, { type: "createSeries", spec: input.series }, ctx);
+      if (plan.kind === "blocked") return { status: "blocked", message: plan.message };
+      const applied = applyPlan(text, plan);
+      if (plan.kind !== "edit" || !applied.ok) return { status: "error", message: "Selbstprüfung fehlgeschlagen – nichts geschrieben" };
+      text = applied.text;
+      seriesData = plan.set;
+    }
     const note = input.note ?? "";
     const problem = verifyGenerated(text, {
       id,
@@ -849,7 +862,7 @@ export class Repository {
       body: note === "" ? "" : note.endsWith("\n") ? note : `${note}\n`,
       data: input.kind
         ? { ...(newDevData(input) ?? NEW_LIST_DATA), priority: undefined, due: undefined, scheduled: undefined }
-        : { due: input.due ?? undefined, scheduled: input.scheduled ?? undefined },
+        : { due: input.due ?? undefined, scheduled: input.scheduled ?? undefined, ...seriesData },
     });
     if (problem) return { status: "error", message: `Selbstprüfung fehlgeschlagen: ${problem} – nichts geschrieben` };
     const label = input.kind === "dev-item" ? "Neuer Eintrag" : input.kind ? "Neue Liste" : "Neue Aufgabe";

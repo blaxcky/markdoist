@@ -1,6 +1,7 @@
 # Datumsauswahl: Der Knopf „Heute“ übernimmt sofort den heutigen Tag (kein OK nötig).
 # Mit Termin verlässt die Aufgabe den Eingang und steht in Heute und Geplant (4.1, AK-02).
 # Schnellwahl „Morgen“ im Aktionen-Blatt (4.5): Die Aufgabe verlässt Heute und bleibt in Geplant.
+# Erkannter Termin in der Erfassung (4.14): „heute“ im Titel wird zum Chip, ein Tipp wählt ihn ab, neu getippt gilt er wieder.
 appId: de.markdoist.aufgaben
 ---
 - runFlow: ../launch.yaml
@@ -10,40 +11,72 @@ appId: de.markdoist.aufgaben
     id: fab-capture
 - tapOn:
     id: capture-title
-- inputText: "Maestro Heute"
+- inputText: "Maestro Termin"
 - tapOn:
     id: capture-submit
 - assertVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - longPressOn:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: act-due
 - tapOn: "(?i)heute"
 - assertNotVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: tab-planned
 - assertVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: tab-today
 - assertVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - longPressOn:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: act-due-tomorrow
 - assertNotVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: tab-planned
 - assertVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 # Aufräumen, damit spätere Flows Heute unverändert vorfinden.
 - longPressOn:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
 - tapOn:
     id: act-delete
 - assertNotVisible:
-    id: row-Maestro Heute
+    id: row-Maestro Termin
+# „heute“ steht am Ende, damit die englische Tastatur es nicht beim nächsten Leerzeichen korrigiert.
+- tapOn:
+    id: tab-inbox
+- tapOn:
+    id: fab-capture
+- tapOn:
+    id: capture-title
+- inputText: "Maestro Quick heute"
+- assertVisible:
+    id: capture-date
+- tapOn:
+    id: capture-date
+- assertNotVisible:
+    id: capture-date
+- eraseText: 5
+- inputText: "heute"
+- assertVisible:
+    id: capture-date
+- tapOn:
+    id: capture-submit
+- assertNotVisible:
+    id: row-Maestro Quick
+- tapOn:
+    id: tab-today
+- assertVisible:
+    id: row-Maestro Quick
+- longPressOn:
+    id: row-Maestro Quick
+- tapOn:
+    id: act-delete
+- assertNotVisible:
+    id: row-Maestro Quick

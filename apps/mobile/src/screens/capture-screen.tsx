@@ -1,16 +1,19 @@
-// Schnellerfassung (4.1, AK-26): Titel genügt; landet im Eingang ohne Termin.
+// Schnellerfassung (4.1, AK-26): Titel genügt; landet ohne Termin im Eingang.
+// Termine im Titel („heute“, „jeden Tag“) werden erkannt und stehen als erster Chip da; ein Tipp wählt sie ab (4.14).
 // Blatt über der Liste mit Titelzeile, den Chips Beschreibung und Bearbeiten und rotem Plus-Knopf über der Tastatur (CaptureSheet).
 // Das Blatt schließt sofort, die Aufgabe steht schon in der Liste; geschrieben wird im Hintergrund (4.4).
 // Diktieren (4.13): Chip „Diktieren“ für den Titel (kommt roh), Mikrofon am Beschreibungsfeld (wird bereinigt).
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { appendDictation, appendTitle, dictationErrorText, T, type DictationResult } from "@markdoist/app";
-import { useRepo } from "../repo";
+import { appendDictation, appendTitle, captureTask, dictationErrorText, findQuickDate, keepIgnored, T, type DictationResult } from "@markdoist/app";
+import { todayOf } from "@markdoist/core";
+import { systemClock, useRepo } from "../repo";
+import { dateLabel } from "../format";
 import { useNotify } from "../notify";
 import { useTheme } from "../theme";
-import { Glyph, LinesIcon, MicIcon } from "../components/icons";
+import { CalendarIcon, Glyph, LinesIcon, MicIcon, RepeatIcon } from "../components/icons";
 import { CaptureSheet } from "../components/capture-sheet";
 import { DictatePanel, dictatePanelActive } from "../components/dictate-panel";
 import { useDictation } from "../dictation/use-dictation";
@@ -25,6 +28,12 @@ export function CaptureScreen() {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
   const [showNote, setShowNote] = useState(!!initial?.note);
+  const [ignored, setIgnored] = useState<string[]>(initial?.ignored ?? []);
+  useEffect(() => setIgnored((cur) => keepIgnored(cur, title)), [title]);
+  const clock = systemClock();
+  const today = todayOf(clock);
+  const quick = findQuickDate(title, today, ignored);
+  const quickText = quick && (quick.due ? dateLabel({ kind: "date", date: quick.due, raw: "" }, today, clock.timeZone).text : (quick.seriesText ?? T.capture.series));
   const sent = useRef(false);
   // Ziel des laufenden Diktats: beim Start festgelegt, gilt auch für „Erneut versuchen“.
   const target = useRef<"title" | "note">("title");
@@ -54,7 +63,8 @@ export function CaptureScreen() {
   const submit = (edit: boolean) => {
     if (!title.trim() || sent.current) return;
     sent.current = true;
-    const input = { title: title.trim(), note };
+    const draft = { title, note, ignored };
+    const input = captureTask(draft, todayOf(systemClock()));
     let closed = false;
     void repo
       .create(input, (ref) => {
@@ -63,19 +73,20 @@ export function CaptureScreen() {
         else nav.goBack();
       })
       .then((o) => {
-        notify(o, "Erfasst im Eingang");
+        notify(o, T.capture.saved(input));
         if (!closed) sent.current = false;
         // Scheitert das Schreiben nach dem Schließen, öffnet die Erfassung erneut mit dem Text (7.6).
-        else if (o.status !== "ok" && o.status !== "noop" && navigationRef.isReady()) navigationRef.navigate("Capture", input);
+        else if (o.status !== "ok" && o.status !== "noop" && navigationRef.isReady()) navigationRef.navigate("Capture", draft);
       });
   };
   // Ohne `onPress` (Bearbeiten ohne Titel) ist der Chip sichtbar ausgegraut.
-  const chip = (label: string, icon: ReactNode, onPress: (() => void) | undefined, testID: string, active = false) => (
+  const chip = (label: string, icon: ReactNode, onPress: (() => void) | undefined, testID: string, active = false, hint?: string) => (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       testID={testID}
       accessibilityRole="button"
+      accessibilityHint={hint}
       accessibilityState={{ disabled: !onPress, selected: active }}
       style={{ flexDirection: "row", alignItems: "center", gap: 7, height: 34, paddingHorizontal: 11, borderRadius: 8, borderWidth: 1, borderColor: active ? c.primary : c.outline, backgroundColor: active ? c.primaryContainer : c.surface, opacity: onPress ? 1 : 0.45 }}
     >
@@ -91,7 +102,7 @@ export function CaptureScreen() {
       onSubmit={() => submit(false)}
       ready={ready}
       accessibilityLabel={T.fields.title}
-      submitLabel="Erfassen (landet im Eingang, ohne Termin)"
+      submitLabel={quick ? `Erfassen (${quickText})` : "Erfassen (landet im Eingang, ohne Termin)"}
       testID={{ input: "capture-title", submit: "capture-submit" }}
       extra={
         showNote && (
@@ -118,6 +129,15 @@ export function CaptureScreen() {
       panel={dictatePanelActive(dictation.state) ? <DictatePanel state={dictation.state} hint={target.current === "title" ? T.dictation.titleRaw : null} onStop={() => void dictation.stop()} onCancel={() => void dictation.cancel()} onRetry={() => void dictation.retry()} /> : undefined}
       chips={
         <>
+          {quick &&
+            chip(
+              `${quickText}  ✕`,
+              quick.series ? <RepeatIcon color={c.primary} size={14} /> : <CalendarIcon color={c.primary} size={14} />,
+              () => setIgnored([...ignored, quick.phrase.toLowerCase()]),
+              "capture-date",
+              true,
+              T.capture.dismiss(quick.phrase),
+            )}
           {chip("Beschreibung", <LinesIcon color={c.muted} size={14} />, () => setShowNote((x) => !x), "capture-toggle-note", showNote)}
           {chip("Bearbeiten", <Glyph color={c.muted} size={15}>✎</Glyph>, ready ? () => submit(true) : undefined, "capture-edit")}
           {/* Nur das Symbol: Mit Text passte die Chipzeile nicht mehr neben den Senden-Knopf. */}

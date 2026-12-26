@@ -988,6 +988,8 @@ export interface NewTaskInput {
   note?: string;
   due?: string | null;
   scheduled?: string | null;
+  /** Serie gleich mit anlegen (4.14); das Repository setzt die Felder, `due` ergibt sich aus der Regel */
+  series?: SeriesSpec;
   /**
    * neue Liste (4.6), Programmier-Liste oder Eintrag einer Programmier-Liste (4.8) statt
    * Aufgabe; Termine werden dann ignoriert

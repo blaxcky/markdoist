@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { plannedGroupTitle, sideCollections, startDevWorkAction, T, wasteShiftUpdates, type Outcome, type Repository } from "@markdoist/app";
+import { captureTask, plannedGroupTitle, sideCollections, startDevWorkAction, T, wasteShiftUpdates, type CaptureDraft, type Outcome, type Repository } from "@markdoist/app";
 import {
   allOpenView,
   DEFAULT_DEV_ITEM_OPTIONS,
@@ -21,6 +21,7 @@ import {
   sortViews,
   Temporal,
   todayView,
+  todayOf,
   type DevItemOptions,
   type DueFilter,
   type Filter,
@@ -183,7 +184,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   /** Detaildialog zur ausgewählten Aufgabe offen */
   const [open, setOpen] = useState(false);
   const [capture, setCapture] = useState(false);
-  const [captureAgain, setCaptureAgain] = useState<{ title: string; note: string } | null>(null);
+  const [captureAgain, setCaptureAgain] = useState<CaptureDraft | null>(null);
   /** eben erfasste Aufgabe: leuchtet in der Liste kurz auf (4.5) */
   const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => {
@@ -1073,14 +1074,15 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
           initial={captureAgain}
           onCancel={() => (setCapture(false), setCaptureAgain(null))}
           onDictationError={(kind) => notify({ status: "error", message: T.dictation.errors[kind] })}
-          onCapture={(title, note, edit) => {
+          onCapture={(draft, edit) => {
             setCapture(false);
             setCaptureAgain(null);
             // Die Aufgabe steht sofort in der Liste; geschrieben wird im Hintergrund (4.4).
-            void repo.create({ title, note }, (ref) => (edit ? openTask(ref) : setFresh(ref))).then((o) => {
-              notify(o, "Erfasst im Eingang");
+            const input = captureTask(draft, todayOf(clock()));
+            void repo.create(input, (ref) => (edit ? openTask(ref) : setFresh(ref))).then((o) => {
+              notify(o, T.capture.saved(input));
               if (o.status !== "ok" && o.status !== "noop") {
-                setCaptureAgain({ title, note });
+                setCaptureAgain(draft);
                 setCapture(true);
               }
             });

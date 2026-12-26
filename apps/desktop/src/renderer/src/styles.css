@@ -1562,6 +1562,26 @@ kbd {
   color: var(--fg-muted);
   font-size: 13px;
 }
+/* Erkannter Termin (4.14), mit dem Kreuz abwählbar */
+.quick-add .qa-date {
+  color: var(--tone-today);
+}
+.quick-add .qa-date-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-muted);
+}
+.quick-add .qa-date-x:hover {
+  background: var(--bg-hover-strong);
+  color: var(--fg);
+}
 
 /* ---------- Detaildialog ---------- */
 /* Oben verankert: Beim Blättern bleiben die Pfeile an ihrem Platz, auch wenn die Höhe wechselt. */

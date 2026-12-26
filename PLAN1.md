@@ -8,6 +8,8 @@ M0–M8 sind umgesetzt und abgenommen; Version 1.0 ist veröffentlicht. Am 18.10
 
 **Umgesetzt am 28.10.2026 (M9):** Müllabfuhr mit ICS-Import (4.7), Serien mit fester Terminliste (5.7) und die kompaktere untere Leiste am Handy (4.5). Abnahmenotiz in `docs/ABNAHME.md`.
 
+**Umgesetzt am 26.12.2026:** Termine im Titel der Erfassung erkennen („heute“, „jeden Tag“) auf Desktop und Android (4.14).
+
 **Umgesetzt am 21.12.2026:** Neues Aussehen am Desktop: einheitliche Bewegung, Abhaken mit Strich, Menüs und Dialoge mit Herkunft, Detaildialog nach Inhalt, leichtere Seitenleiste, schlankes Erfassen, Filter als Chips (4.3–4.5). Android folgt gesondert.
 
 **Umgesetzt am 09.12.2026:** Müllabfuhr-Frist am Vortag der Abholung; bestehende Abfuhrarten stellt der Desktop einmalig um (4.7, 5.7, Formatversion 3).
@@ -147,7 +149,7 @@ Technische Annahmen werden in den Meilensteinen überprüft; eine fertige Planun
   - Umfassende Wiederholungen.
   - Markdown-Editor mit Vorschau und Checklisten.
   - Formularfelder für die YAML-Eigenschaften.
-- **Nicht in v1:** Projekte, Unteraufgaben, Abhängigkeiten, Kalender, Kanban, Anhänge, natürlichsprachige Erfassung, Erinnerungen und Benachrichtigungen. Dafür werden auch keine Gerüste vorab angelegt.
+- **Nicht in v1:** Projekte, Unteraufgaben, Abhängigkeiten, Kalender, Kanban, Anhänge, Erinnerungen und Benachrichtigungen. (Natürlichsprachige Erfassung stand bis 26.12.2026 auch hier, jetzt 4.14.) Dafür werden auch keine Gerüste vorab angelegt.
 - **Eingang:**
   - Jede neu erfasste Aufgabe landet im Eingang, auch wenn sie aus „Heute“ heraus erfasst wird. Bekommt sie einen Termin, wechselt sie in „Geplant“ (Entscheidung 09.11.2026).
   - Neue Aufgaben übernehmen keinen Termin aus der gerade geöffneten Ansicht.
@@ -467,7 +469,7 @@ Eine Montagsserie hat bereits die Vorkommen 28.09. und 05.10.2026 erledigt. Am 1
 - Ansicht „Eingang“: alle Aufgaben mit `status ≠ done`, wirksamem `inbox = true` und **ohne** wirksames `due`/`scheduled` [F, 09.11.2026]. Der Eingang ist die Sammelstelle für noch nicht zugeteilte Aufgaben; ein Termin gilt als Zuteilung.
 - **Erfassen** [F]: Die Schnellerfassung braucht nur einen Titel; eine Notiz ist optional. Erfasst wird von jeder Ansicht aus per Taste oder Plus-Button. Die neue Datei erhält:
   - `inbox: true`, `status: open`, `priority: none`;
-  - **kein** `due`/`scheduled`, auch nicht bei Erfassung aus „Heute“.
+  - **kein** `due`/`scheduled`, auch nicht bei Erfassung aus „Heute“. Ausnahme: Der Titel nennt selbst einen Termin („heute“, „jeden Tag“), siehe 4.14.
 - Setzt der Nutzer ausdrücklich einen Termin (über „Erfassen & bearbeiten“ oder direkt danach im Detail), bleibt `inbox: true` in der Datei. Die Aufgabe verschwindet aus dem Eingang und steht in Geplant und, falls zutreffend, in Heute [F, 09.11.2026; vorher „Eingang **und** Heute“]. Wird der Termin entfernt, steht sie wieder im Eingang.
 - Das Kennzeichen „Eingang“ in Zeilen und im Detail folgt der Ansicht: Eine Aufgabe mit `inbox: true` und Termin trägt kein Kennzeichen „Eingang“; im Detail heißt der Zustand dann „Geplant“. „Einsortiert“ bleibt wählbar und setzt `inbox: false`.
 - **„Einsortiert“** (Aus Eingang entfernen) setzt `inbox: false`, und nur diese Aktion tut das. „Zurück in den Eingang“ setzt ausdrücklich `inbox: true` [V].
@@ -837,6 +839,19 @@ Wunsch vom 23.11.2026, Festlegungen mit dem Plan vom selben Tag freigegeben [F];
   - Die Anweisungen der Bereinigung sprechen bei normalen Aufgaben nicht von Softwareentwicklung; Schutzregeln, Beispiel und Prüfung bleiben gleich. Als Kontext steht „Aufgabe: <Titel>“.
   - Der Kontext (`kind: task`, `target: title | note`) reist am Desktop im bestehenden IPC-Aufruf mit; der Main-Prozess übernimmt nur bekannte Werte.
 - **Netz [F]:** wie 4.9 und 4.12. Für einen Titel geht nichts an das Textmodell.
+
+### 4.14 Termine im Titel erkennen [F]/[V]
+
+Wunsch vom 26.12.2026: „Eingaben wie heute oder jeden Tag automatisch erkennen“; „heute“ heißt heute fällig [F]. Einzelheiten [V].
+
+- **Wo:** nur in der Erfassung von Aufgaben (4.1), Desktop und Android, getippt oder diktiert. Nicht bei Listen, Programmier-Einträgen und beim Ändern eines Titels im Detail.
+- **Einzelner Tag → `due`:** „heute“, „morgen“, „übermorgen“, Wochentage („Freitag“, „am Freitag“, „nächsten Freitag“; immer der nächste, nie der laufende Tag) und „in 3 Tagen/zwei Wochen/einem Monat“. Ein „bis“ davor gehört dazu.
+- **Wiederholung → Serie** (Kalender, Bezugsfeld `due`, erster Termin ab heute): „jeden Tag“, „täglich“, „werktags“, „jeden Montag (und Donnerstag)“, „montags“, „jede Woche/jeden Monat/jedes Jahr“, „wöchentlich/monatlich/jährlich“, „alle 2 Wochen (am Dienstag)“, „jeden Monat am 15.“. Am Monatsende gilt der letzte Tag. Wiederholungen gehen einzelnen Tagen vor.
+- **Titel:** Der erkannte Text fällt aus dem Titel weg. Mit Tageszeit („heute Abend“) bleibt der Titel ganz, damit nichts verloren geht. Bliebe kein Titel übrig, wird nichts erkannt.
+- **Kein Treffer** bei mehrdeutigem Zusammenhang: „am Morgen“, „guten Morgen“, „vom Montag“, „Montag bis Freitag“, „jeden ersten Montag“, „heute-journal“ oder Wörter in Anführungszeichen.
+- **Anzeige und Abwählen:** Ein Chip zeigt den Termin, bevor angelegt wird („Heute“, „täglich“): Desktop in der Fußzeile statt „Eingang“, Android als erster Chip. Das Kreuz (Android: Tipp auf den Chip) wählt ihn ab, das Wort bleibt dann im Titel; neu getippt wird es wieder erkannt.
+- **Datei:** `inbox: true` bleibt (4.1). Aufgabe und Serie entstehen in einem Schreibvorgang, ein Rückgängig entfernt beides. Die Erkennung ist regelbasiert und braucht kein Netz (`packages/app/src/quickDate.ts`).
+- **Nicht erkannt:** Uhrzeiten und Kalenderdaten wie „24.12.“; sie bleiben im Titel stehen.
 
 ## 5. Wiederholungen
 
@@ -1220,6 +1235,7 @@ Jeder Meilenstein endet mit grünen automatisierten Tests und einer kurzen Abnah
 | AK-55 | Checkliste einfügen (4.11): In einer Liste mit „- [ ] Zahnbürste“ ergibt der Text „Hi, kannst du noch 2 Milch, Brot (Vollkorn) und Eier mitbringen? Ach ja und Spüli“ bei gestellter KI-Antwort genau die Zeilen „- [ ] 2 Milch“, „- [ ] Brot (Vollkorn)“, „- [ ] Eier“, „- [ ] Spüli“ hinter dem letzten Eintrag, in einem Schreibvorgang; ein Rückgängig stellt die Datei byte-genau wieder her. Ohne Schlüssel öffnen sich die Einstellungen, bei 401 erscheint „Checkliste nicht eingefügt: API-Schlüssel ungültig“; in beiden Fällen bleibt der Text im Feld und die Datei unverändert. |
 | AK-56 | Anbieter (4.12): Mit Claude als Text-Anbieter geht der Rohtext an `/v1/messages` mit `claude-haiku-5-5`; der bereinigte Text wird angehängt, der Titelvorschlag setzt Titel und Art, „Checkliste einfügen“ fügt die Einträge ein. Eine Ablehnung ergibt den Rohtext. Mit Groq bzw. Gemini geht die Aufnahme an den jeweiligen Endpunkt. Mit „Auf dem Gerät“ und heruntergeladenem Modell erkennt die App einen deutschen Satz ohne Netz; ohne Modell erscheint der Hinweis und die Einstellungen öffnen sich. Alte Einstellungen ergeben OpenAI für beides. Jeder Schlüssel ist nur maskiert sichtbar. |
 | AK-57 | Diktieren bei normalen Aufgaben (4.13): Mit gestellter Erkennung „äh also der Knopf soll äh rot sein“ ergibt „Titel diktieren“ in der Erfassung genau diesen Text im Titelfeld, ohne Anfrage an das Textmodell, auch bei eingeschalteter Bereinigung; die Beschreibung wird zu „Der Knopf soll rot sein.“. Angelegt wird erst auf Knopfdruck. Im Detail ersetzt das Titelmikrofon den Titel in der Datei, ein Rückgängig stellt die Datei byte-genau wieder her; das Beschreibungsmikrofon hängt den bereinigten Text mit Leerzeile an. Listen haben kein Mikrofon. |
+| AK-58 | Termine im Titel (4.14), Uhr 12.10.2026: „heute Müll rausbringen“ ergibt „Müll rausbringen“ mit `due: 2026-10-12` und steht in Heute. „Tabletten nehmen jeden Tag“ ergibt eine aktive Serie `FREQ=DAILY`, erster Termin heute, in einem Schreibvorgang. Nach dem Abwählen von „Heute“ in „Heute Show sehen“ bleibt der Titel unverändert und die Aufgabe ohne Termin. |
 
 ## 10. Build-Plan
 

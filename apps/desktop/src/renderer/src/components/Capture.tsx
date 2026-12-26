@@ -1,15 +1,19 @@
-// Schnellerfassung (4.1): nur Titel nötig, Notiz optional; landet immer im Eingang ohne Termin.
+// Schnellerfassung (4.1): nur Titel nötig, Notiz optional; landet ohne Termin im Eingang.
+// Termine im Titel („heute“, „jeden Tag“) werden erkannt und stehen als abwählbarer Chip in der Fußzeile (4.14).
 import { useEffect, useRef, useState } from "react";
-import { appendDictation, appendTitle, T, type DictationErrorKind } from "@markdoist/app";
+import { appendDictation, appendTitle, findQuickDate, keepIgnored, T, type CaptureDraft, type DictationErrorKind } from "@markdoist/app";
+import { todayOf } from "@markdoist/core";
 import { DictateButton } from "./DictateButton";
-import { IconInbox } from "./Icons";
+import { IconCalendar, IconClose, IconInbox, IconRepeat } from "./Icons";
+import { dateLabel } from "../format";
+import { clock } from "../repo";
 import { ModalBack } from "../motion";
 
 interface Props {
   /** Startwerte, wenn eine Erfassung im Hintergrund scheiterte (7.6) */
-  initial?: { title: string; note: string } | null;
+  initial?: CaptureDraft | null;
   onCancel(): void;
-  onCapture(title: string, note: string, edit: boolean): void;
+  onCapture(draft: CaptureDraft, edit: boolean): void;
   /** Fehler beim Diktieren als Hinweis (4.13) */
   onDictationError(kind: DictationErrorKind): void;
 }
@@ -17,13 +21,19 @@ interface Props {
 export function Capture({ initial, onCancel, onCapture, onDictationError }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [ignored, setIgnored] = useState<string[]>(initial?.ignored ?? []);
+  useEffect(() => setIgnored((cur) => keepIgnored(cur, title)), [title]);
+  const c = clock();
+  const today = todayOf(c);
+  const quick = findQuickDate(title, today, ignored);
+  const quickText = quick && (quick.due ? dateLabel({ kind: "date", date: quick.due, raw: "" }, today, c.timeZone).text : (quick.seriesText ?? T.capture.series));
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => input.current?.focus(), []);
   // Je ein Mikrofon für Titel (roh) und Beschreibung (bereinigt), 4.13; solange eines läuft, ist das andere ausgeblendet.
   const [dictBusy, setDictBusy] = useState<"title" | "note" | null>(null);
   const busyFor = (target: "title" | "note") => (busy: boolean) => setDictBusy((x) => (busy ? target : x === target ? null : x));
   const submit = (edit: boolean) => {
-    if (title.trim()) onCapture(title.trim(), note, edit);
+    if (title.trim()) onCapture({ title, note, ignored }, edit);
   };
   return (
     <ModalBack onClose={onCancel}>
@@ -70,9 +80,28 @@ export function Capture({ initial, onCancel, onCapture, onDictationError }: Prop
           </div>
         </div>
         <div className="qa-foot">
-          <span className="qa-chip" title="Neue Aufgaben landen im Eingang, ohne Termin">
-            <IconInbox size={18} /> {T.views.inbox}
-          </span>
+          {quick ? (
+            <span className="qa-chip qa-date" title={T.capture.recognized(quick.phrase)} data-testid="capture-date">
+              {quick.series ? <IconRepeat size={18} /> : <IconCalendar size={18} />} {quickText}
+              <button
+                type="button"
+                className="qa-date-x"
+                aria-label={T.capture.dismiss(quick.phrase)}
+                title={T.capture.dismiss(quick.phrase)}
+                onClick={() => {
+                  setIgnored([...ignored, quick.phrase.toLowerCase()]);
+                  input.current?.focus();
+                }}
+                data-testid="capture-date-dismiss"
+              >
+                <IconClose size={14} />
+              </button>
+            </span>
+          ) : (
+            <span className="qa-chip" title="Ohne Termin landen neue Aufgaben im Eingang">
+              <IconInbox size={18} /> {T.views.inbox}
+            </span>
+          )}
           <button type="button" className="qa-alt" disabled={!title.trim()} onClick={() => submit(true)} title="Erfassen und gleich bearbeiten" data-testid="capture-edit">
             Mit Details <kbd>Shift</kbd> <kbd>Enter</kbd>
           </button>

@@ -21,6 +21,13 @@ export const T = {
     waste: "Müllabfuhr",
     dev: "Programmieren",
   },
+  // Erkannter Termin in der Erfassung (4.14)
+  capture: {
+    recognized: (phrase: string) => `„${phrase}“ erkannt`,
+    dismiss: (phrase: string) => `„${phrase}“ nicht als Termin verwenden`,
+    series: "Wiederholung",
+    saved: (input: { due?: string | null; series?: unknown }) => (input.due || input.series ? "Erfasst in Geplant" : "Erfasst im Eingang"),
+  },
   dev: {
     newList: "Neue Programmier-Liste",
     titlePlaceholder: "Name der Liste, z. B. die App",
