@@ -120,12 +120,23 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose(): void }) 
   );
 }
 
+/**
+ * Tabellen passen sich der Breite an: Text bricht um, lange Wörter werden getrennt. Reicht das nicht, wird die Schrift
+ * kleiner, und erst zuletzt bricht der Text mitten im Wort um. Die Seite meldet ihre Höhe, damit die Vorschau ohne
+ * eigenes Scrollen ganz zu sehen ist.
+ */
 function previewHtml(body: string, c: Theme): string {
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="de"><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{font-family:sans-serif;font-size:15px;color:${c.fg};background:${c.surface};margin:12px 16px;line-height:1.5}
 a{color:${c.primary}}pre,code{background:${c.badge};border-radius:4px}pre{padding:8px;overflow:auto}
-li.task-item{list-style:none;margin-left:-22px}input.md-check{width:20px;height:20px;vertical-align:-4px;margin-right:6px}</style></head>
+li.task-item{list-style:none;margin-left:-22px}input.md-check{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
+table{width:100%;border-collapse:collapse;line-height:1.35;hyphens:auto}th,td{padding:6px 4px;vertical-align:top;border-bottom:1px solid ${c.divider}}
+th:not([style]){text-align:left}table.small{font-size:13px}table.break{overflow-wrap:anywhere}</style></head>
 <body>${renderMarkdown(body)}<script>
+function fit(){document.querySelectorAll('table').forEach(function(t){t.className='';
+['small','break'].forEach(function(k){if(t.getBoundingClientRect().width>t.parentElement.clientWidth+1)t.classList.add(k);});});
+window.ReactNativeWebView.postMessage(JSON.stringify({height:Math.ceil(document.documentElement.getBoundingClientRect().height)}));}
+fit();window.addEventListener('load',fit);window.addEventListener('resize',fit);
 document.addEventListener('click',function(e){var t=e.target;
 if(t.classList&&t.classList.contains('md-check')){e.preventDefault();window.ReactNativeWebView.postMessage(JSON.stringify({check:Number(t.dataset.line)}));}
 else if(t.tagName==='A'){e.preventDefault();window.ReactNativeWebView.postMessage(JSON.stringify({link:t.href}));}},true);
@@ -756,9 +767,7 @@ export function DetailScreen() {
                 testID="editor"
               />
             ) : (
-              <View style={{ height: 360, overflow: "hidden" }}>
-                <PreviewWeb html={html} onCheck={(line) => !ro && void flush().then(() => act({ type: "toggleCheckbox", line }, "Checkbox"))} />
-              </View>
+              <PreviewWeb html={html} onCheck={(line) => !ro && void flush().then(() => act({ type: "toggleCheckbox", line }, "Checkbox"))} />
             )}
             {!ro && (dictBusy ? (
               dictateBar
@@ -939,22 +948,27 @@ export function DetailScreen() {
 }
 
 function PreviewWeb({ html, onCheck }: { html: string; onCheck(line: number): void }) {
+  // So hoch wie der Inhalt: Gescrollt wird das Blatt, nicht die Vorschau.
+  const [height, setHeight] = useState(120);
   return (
-    <WebView
-      originWhitelist={["about:blank"]}
-      source={{ html }}
-      javaScriptEnabled
-      testID="preview"
-      onMessage={(e) => {
-        try {
-          const m = JSON.parse(e.nativeEvent.data) as { check?: number; link?: string };
-          if (typeof m.check === "number") onCheck(m.check);
-          else if (m.link && /^https?:\/\//i.test(m.link)) void Linking.openURL(m.link);
-        } catch {
-          /* ignorieren */
-        }
-      }}
-      onShouldStartLoadWithRequest={(r) => r.url === "about:blank"}
-    />
+    <View style={{ height, overflow: "hidden" }}>
+      <WebView
+        originWhitelist={["about:blank"]}
+        source={{ html }}
+        javaScriptEnabled
+        testID="preview"
+        onMessage={(e) => {
+          try {
+            const m = JSON.parse(e.nativeEvent.data) as { check?: number; link?: string; height?: number };
+            if (typeof m.check === "number") onCheck(m.check);
+            else if (typeof m.height === "number") setHeight(Math.max(48, m.height));
+            else if (m.link && /^https?:\/\//i.test(m.link)) void Linking.openURL(m.link);
+          } catch {
+            /* ignorieren */
+          }
+        }}
+        onShouldStartLoadWithRequest={(r) => r.url === "about:blank"}
+      />
+    </View>
   );
 }
