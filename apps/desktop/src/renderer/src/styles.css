@@ -1875,6 +1875,19 @@ kbd {
 .preview a {
   color: var(--focus);
 }
+/* Tabellen mit dünnen Trennlinien zwischen den Zeilen, wie in der Android-Vorschau. */
+.preview table {
+  border-collapse: collapse;
+}
+.preview th,
+.preview td {
+  padding: 5px 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-strong);
+}
+.preview th:not([style]) {
+  text-align: left;
+}
 /* Serienkarte: Kopf mit Aktionsmenü, Vorkommen-Streifen, „Nächstes Vorkommen“ mit Überspringen, aufklappbarer Verlauf. */
 .series-card {
   margin: 14px 0 4px 34px;
