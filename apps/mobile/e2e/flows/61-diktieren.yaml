@@ -53,8 +53,9 @@ appId: de.markdoist.aufgaben
 - tapOn:
     id: dictate
 # Der Berechtigungsdialog erscheint erst nach dem Antippen; warten, bis er oder die laufende Aufnahme da ist.
+# Zeiten bis 0:59 gelten: Maestro wartet nach dem Antippen auf einen ruhigen Bildschirm, die laufende Uhr verhindert das bis zu 10 s lang.
 - extendedWaitUntil:
-    visible: "(?i)while using the app|Aufnahme 0:0[1-9]"
+    visible: "(?i)while using the app|Aufnahme 0:(0[1-9]|[1-5][0-9])"
     timeout: 8000
 - runFlow:
     when:
@@ -62,7 +63,7 @@ appId: de.markdoist.aufgaben
     commands:
       - tapOn: "(?i)while using the app"
 - extendedWaitUntil:
-    visible: "Aufnahme 0:0[1-9]"
+    visible: "Aufnahme 0:(0[1-9]|[1-5][0-9])"
     timeout: 8000
 - tapOn:
     id: dictate-cancel
@@ -75,7 +76,7 @@ appId: de.markdoist.aufgaben
 - tapOn:
     id: dictate
 - extendedWaitUntil:
-    visible: "Aufnahme 0:0[2-9]"
+    visible: "Aufnahme 0:(0[2-9]|[1-5][0-9])"
     timeout: 8000
 - tapOn:
     id: dictate-stop
@@ -108,7 +109,7 @@ appId: de.markdoist.aufgaben
 - extendedWaitUntil:
     visible:
       id: dictate-time
-      text: "0:0[2-9]"
+      text: "0:(0[2-9]|[1-5][0-9])"
     timeout: 8000
 - assertVisible:
     id: dictate-recording
@@ -140,7 +141,7 @@ appId: de.markdoist.aufgaben
 - extendedWaitUntil:
     visible:
       id: dictate-time
-      text: "0:0[1-9]"
+      text: "0:(0[1-9]|[1-5][0-9])"
     timeout: 8000
 - assertVisible: "Der Titel kommt genau so, wie er erkannt wird."
 - assertNotVisible:
@@ -164,7 +165,7 @@ appId: de.markdoist.aufgaben
 - tapOn:
     id: dictate-title
 - extendedWaitUntil:
-    visible: "Aufnahme 0:0[1-9]"
+    visible: "Aufnahme 0:(0[1-9]|[1-5][0-9])"
     timeout: 8000
 - assertNotVisible:
     id: dictate-chip
