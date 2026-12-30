@@ -11,6 +11,7 @@ import { checklistItems } from "../dictation/checklist";
 import { useDictationConfig } from "../dictation/store";
 import { useRepo, useRepoState } from "../repo";
 import { useNotify } from "../notify";
+import { useShared } from "../shared";
 import { useTheme } from "../theme";
 import type { RootStack } from "../navigation";
 
@@ -20,6 +21,7 @@ export function PasteChecklistScreen() {
   const repo = useRepo();
   const state = useRepoState();
   const notify = useNotify();
+  const shared = useShared();
   const c = useTheme();
   const list = state.index.tasks.find((v) => v.task.ref === ref);
   const [text, setText] = useState("");
@@ -48,7 +50,8 @@ export function PasteChecklistScreen() {
     try {
       const items = await checklistItems(text, list.task.fields.title, mine.signal);
       if (mine.signal.aborted) return;
-      const o = await insertChecklistItems(repo, ref, items);
+      const id = list.task.fields.shareId;
+      const o = id ? shared.list(id).add(items) : await insertChecklistItems(repo, ref, items);
       if (o.status === "ok") {
         notify({ ...o, message: T_CHECKLIST.inserted(items.length) });
         if (nav.isFocused()) nav.goBack();

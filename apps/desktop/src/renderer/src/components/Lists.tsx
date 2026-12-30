@@ -7,7 +7,7 @@ import { OPEN_DICTATION_SETTINGS } from "./DictateButton";
 import { bridge, checklistVia } from "../bridge";
 import { useDialog } from "../dialog";
 import { reducedMotion, useCompletionFlow } from "../completion";
-import { IconChevronDown, IconClose, IconDots, IconGrip, IconList, IconPencil, IconPlus, IconPlusCircle, IconTrash, IconUndo } from "./Icons";
+import { IconChevronDown, IconClose, IconDots, IconGrip, IconList, IconPencil, IconPlus, IconPlusCircle, IconShared, IconTrash, IconUndo } from "./Icons";
 import { ModalBack } from "../motion";
 
 interface Props {
@@ -127,14 +127,14 @@ function ListOverview({
   );
 }
 
-/** Zeile einer Liste in Übersicht und Suche */
+/** Zeile einer Liste (auch einer geteilten, 4.15) in Übersicht und Suche */
 export function ListRow({ view, onOpen, selected }: { view: TaskView; onOpen(): void; selected?: boolean }) {
   const { done, total } = listProgress(view);
   const complete = total > 0 && done === total;
   return (
     <div className={`row list-row${selected ? " selected" : ""}`} onClick={onOpen} data-testid="list-row" data-title={view.task.fields.title} role="option" aria-selected={!!selected}>
       <span className="list-icon">
-        <IconList size={20} />
+        {view.task.fields.isSharedList ? <IconShared size={20} /> : <IconList size={20} />}
       </span>
       <div className="main">
         <div className="title">{view.task.fields.title}</div>
@@ -196,6 +196,7 @@ function ListDetail({ repo, view, onBack, onOutcome, onEditMarkdown }: { repo: R
   const row = (c: Checkbox) => (
     <ItemRow
       key={itemKey(c)}
+      flip={itemKey(c)}
       item={c}
       phase={completion.phase(itemKey(c))}
       readOnly={ro}
@@ -335,7 +336,7 @@ function ListDetail({ repo, view, onBack, onOutcome, onEditMarkdown }: { repo: R
         )}
         {otherContent && <div className="list-note">{T.lists.otherContent}</div>}
       </div>
-      {pasting && <PasteChecklist repo={repo} listRef={ref} listTitle={f.title} onClose={() => setPasting(false)} onOutcome={onOutcome} />}
+      {pasting && <PasteChecklist insert={(texts) => insertChecklistItems(repo, ref, texts)} listTitle={f.title} onClose={() => setPasting(false)} onOutcome={onOutcome} />}
     </>
   );
 }
@@ -344,7 +345,7 @@ function ListDetail({ repo, view, onBack, onOutcome, onEditMarkdown }: { repo: R
  * „Checkliste einfügen“ (4.11): Text einfügen, die KI zerlegt ihn in Einträge, die als ein Schreibvorgang
  * angehängt werden. Bei einem Fehler bleibt der Text im Feld; „Abbrechen“ verwirft eine laufende Anfrage.
  */
-function PasteChecklist({ repo, listRef, listTitle, onClose, onOutcome }: { repo: Repository; listRef: string; listTitle: string; onClose(): void; onOutcome(o: Outcome, label?: string): void }) {
+export function PasteChecklist({ insert, listTitle, onClose, onOutcome }: { insert(items: string[]): Promise<Outcome>; listTitle: string; onClose(): void; onOutcome(o: Outcome, label?: string): void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -378,7 +379,7 @@ function PasteChecklist({ repo, listRef, listTitle, onClose, onOutcome }: { repo
     try {
       const items = await checklistVia(text, listTitle);
       if (run.current !== id) return;
-      const o = await insertChecklistItems(repo, listRef, items);
+      const o = await insert(items);
       if (o.status === "ok") {
         onOutcome({ ...o, message: T_CHECKLIST.inserted(items.length) });
         onClose();
@@ -428,13 +429,14 @@ function PasteChecklist({ repo, listRef, listTitle, onClose, onOutcome }: { repo
   );
 }
 
-function ItemRow({
+export function ItemRow({
   item,
+  flip,
   phase,
   readOnly,
   draggable,
-  dragging,
-  dropHere,
+  dragging = false,
+  dropHere = false,
   onToggle,
   onEdit,
   onRemove,
@@ -443,19 +445,21 @@ function ItemRow({
   onDrop,
   onDragEnd,
 }: {
-  item: Checkbox;
+  item: Pick<Checkbox, "text" | "checked" | "depth">;
+  /** fester Schlüssel der Zeile für das Gleiten nach dem Abhaken */
+  flip: string;
   phase?: CompletionPhase;
   readOnly: boolean;
   draggable: boolean;
-  dragging: boolean;
-  dropHere: boolean;
+  dragging?: boolean;
+  dropHere?: boolean;
   onToggle(): void;
   onEdit(text: string): void;
   onRemove(): void;
-  onDragStart(): void;
-  onDragOver(): void;
-  onDrop(): void;
-  onDragEnd(): void;
+  onDragStart?(): void;
+  onDragOver?(): void;
+  onDrop?(): void;
+  onDragEnd?(): void;
 }) {
   const [editing, setEditing] = useState(false);
   // Während des Ablaufs zeigt der Haken den Zielzustand.
@@ -476,20 +480,20 @@ function ItemRow({
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", item.text);
-        onDragStart();
+        onDragStart?.();
       }}
       onDragOver={(e) => {
         e.preventDefault();
-        onDragOver();
+        onDragOver?.();
       }}
       onDrop={(e) => {
         e.preventDefault();
-        onDrop();
+        onDrop?.();
       }}
       onDragEnd={onDragEnd}
       data-testid="item-row"
       data-text={item.text}
-      data-flip={itemKey(item)}
+      data-flip={flip}
     >
       {draggable && (
         <span className="grip" title={T.lists.dragHandle} aria-hidden="true">
@@ -543,7 +547,7 @@ const itemKey = (c: Checkbox) => `${c.line}:${c.text}`;
  * Nach dem Abhaken gleiten die Zeilen an ihre neue Stelle (FLIP): Lage im eingefrorenen Stand merken,
  * nach der Freigabe vom alten zum neuen Platz animieren. Sonst (Tippen, Ziehen) bewegt sich nichts.
  */
-function useFlip(list: RefObject<HTMLDivElement | null>, frozen: boolean) {
+export function useFlip(list: RefObject<HTMLDivElement | null>, frozen: boolean) {
   const before = useRef(new Map<string, number>());
   const wasFrozen = useRef(false);
   useLayoutEffect(() => {

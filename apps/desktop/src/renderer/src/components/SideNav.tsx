@@ -4,11 +4,11 @@ import { T, type SideGroupData } from "@markdoist/app";
 import { Collapse, SlideMark } from "../motion";
 import { IconChevronDown, IconPlus } from "./Icons";
 
-export type SideKey = "collections" | "archive" | "lists" | "waste" | "dev";
+export type SideKey = "collections" | "archive" | "lists" | "shared" | "waste" | "dev";
 type SideOpen = Record<SideKey, boolean>;
 
 const STORE = "markdoist.sidebar";
-const DEFAULT_OPEN: SideOpen = { collections: true, archive: true, lists: true, waste: false, dev: true };
+const DEFAULT_OPEN: SideOpen = { collections: true, archive: true, lists: true, shared: true, waste: false, dev: true };
 
 /** Auf- und Zugeklapptes bleibt gerätelokal erhalten. */
 export function useSideOpen(): [SideOpen, (k: SideKey) => void] {

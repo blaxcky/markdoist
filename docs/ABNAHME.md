@@ -464,3 +464,14 @@ PLAN1 4.13, AK-57. Titel und Beschreibung normaler Aufgaben lassen sich in der E
 - **Abweichung [V]:** Ein diktierter Titel im Detail zeigt keinen eigenen Hinweis, wie jede rückgängig machbare Titeländerung („Titel geändert“). Der Chip in der Android-Erfassung zeigt nur das Mikrofon, weil „Titel diktieren“ neben „Beschreibung“ und „Bearbeiten“ nicht mehr ganz sichtbar war.
 - **Nicht geprüft:** echte Sprache und echte Anbieter. Erkennung und Bereinigung kamen im Desktop-E2E vom Ersatzserver, im Android-E2E wurde nur gestartet und abgebrochen.
 - **Prüfstand:** `pnpm lint`, `pnpm typecheck` und `pnpm test` grün.
+
+## Geteilte Listen (30.12.2026)
+
+PLAN1 4.15; Entscheidungen in `.fragen/2026-12-30-1313-geteilte-einkaufsliste.md`. Link einer share-list-Liste einfügen und live mit dem Web abhaken (AK-59).
+
+- **Kern:** `packages/app/test/sharedList.test.ts` prüft Einfügen, Bearbeiten, Livestrom, Rückgängig, Offline mit Neustart, Verbindungsabbruch, gleichzeitige Änderungen, byte-gleiche Dateien auf zwei Geräten und die Obergrenze. `pnpm test` grün: 54 Dateien, 5765 Tests.
+- **Zugriffsregeln:** Die Schreibweise der App (ein `PATCH` mit mehreren Pfaden) lief im Firebase-Emulator gegen die echten `database.rules.json` der Webseite; Haken an gelöschten Einträgen lehnen die Regeln wie erwartet ab. Die echte Datenbank wurde nur gelesen, mit einer nicht vergebenen Nummer.
+- **Desktop-E2E:** `e2e/shared.spec.ts` (2 Tests) gegen `tools/share-server.mjs` grün, dazu die Tests zu Listen, Seitenleiste und „Checkliste einfügen“ (4 Tests), weil Zeile und Dialog jetzt gemeinsam genutzt werden. Übrige Desktop-Tests nicht wiederholt.
+- **Android-E2E (Emulator `Markdoist_API_36`, Release-Build x86_64):** `e2e/shared.sh` grün. Zusätzlich von Hand gesteuert: ohne Netz abhaken, App beenden, mit Netz starten; der Haken kam im Web an.
+  - Der Lauf braucht einen eigenen Build: `EXPO_PUBLIC_SHARE_BASE_URL=http://localhost:9077` beim Gradle-Aufruf und vorübergehend `android:usesCleartextTraffic="true"` in `android/app/src/main/AndroidManifest.xml` (Ordner ist nicht versioniert). Darum gehört der Flow nicht zu `run.sh`.
+- **Nicht geprüft:** Schreiben in die echte Datenbank aus der App; „Checkliste einfügen“ in eine geteilte Liste (gleicher Code wie bei Listen, anderes Ziel); Teilen-Blatt und Browser am Handy.

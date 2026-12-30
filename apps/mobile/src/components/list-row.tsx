@@ -1,9 +1,9 @@
-// Zeile einer Liste (4.6) in der Listenübersicht und in der Suche.
+// Zeile einer Liste (4.6), auch einer geteilten (4.15), in der Listenübersicht und in der Suche.
 import { Pressable, Text } from "react-native";
 import { T } from "@markdoist/app";
 import { listProgress, type TaskView } from "@markdoist/core";
 import { useTheme } from "../theme";
-import { ChecklistIcon } from "./icons";
+import { ChecklistIcon, SharedIcon } from "./icons";
 
 export function ListRow({ view, first, last, onOpen }: { view: TaskView; first?: boolean; last?: boolean; onOpen(): void }) {
   const c = useTheme();
@@ -31,7 +31,7 @@ export function ListRow({ view, first, last, onOpen }: { view: TaskView; first?:
         borderBottomRightRadius: last ? 12 : 0,
       }}
     >
-      <ChecklistIcon color={c.muted} size={18} />
+      {view.task.fields.isSharedList ? <SharedIcon color={c.muted} size={19} /> : <ChecklistIcon color={c.muted} size={18} />}
       <Text numberOfLines={2} style={{ flex: 1, color: c.fg, fontSize: 16, lineHeight: 22 }}>
         {title}
       </Text>

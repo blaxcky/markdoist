@@ -1,0 +1,72 @@
+# Geteilte Listen (4.15): Link einfügen, abhaken, eintragen, Änderung des Partners, löschen mit Rückgängig.
+# Läuft über e2e/shared.sh gegen tools/share-server.mjs; SHARE ist dessen Adresse aus Sicht des Rechners.
+appId: de.markdoist.aufgaben
+---
+- runFlow: ../launch.yaml
+- tapOn:
+    id: tab-more
+- tapOn:
+    id: more-shared
+- tapOn:
+    id: fab-add-shared
+- inputText: "kein Link"
+- tapOn:
+    id: shared-link-add
+- extendedWaitUntil:
+    visible: "Kein Link einer geteilten Liste.*"
+    timeout: 5000
+- eraseText
+- inputText: "https://blaxcky.github.io/share-list/#482915730264"
+- tapOn:
+    id: shared-link-add
+- extendedWaitUntil:
+    visible:
+      id: "check-Milch"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Live"
+    timeout: 10000
+- assertVisible: "0 von 3 abgehakt"
+- assertVisible: "Obst"
+- tapOn:
+    id: "check-Milch"
+- extendedWaitUntil:
+    visible: "1 von 3 abgehakt"
+    timeout: 5000
+- tapOn:
+    id: fab-add-item
+- inputText: "Kaese"
+- pressKey: Enter
+- tapOn:
+    id: sheet-close
+- extendedWaitUntil:
+    visible:
+      id: "check-Kaese"
+    timeout: 5000
+# Der Partner trägt „Eier“ ein und hakt „Äpfel“ ab: erscheint ohne Zutun, Umlaute bleiben heil.
+- evalScript: ${http.request(SHARE + '/lists/482915730264.json', {method:'PATCH', body:JSON.stringify({'items/-B/done':true, 'items/-D':{text:'Eier für Kuchen', done:false}})})}
+- extendedWaitUntil:
+    visible:
+      id: "check-Eier für Kuchen"
+    timeout: 5000
+- assertVisible: "2 von 5 abgehakt"
+- takeScreenshot: geteilte-liste
+- tapOn:
+    id: shared-menu
+- takeScreenshot: geteilte-liste-menue
+- tapOn:
+    id: remove-checked
+- extendedWaitUntil:
+    visible: "0 von 3 abgehakt"
+    timeout: 5000
+- tapOn:
+    id: snackbar-undo
+- extendedWaitUntil:
+    visible: "2 von 5 abgehakt"
+    timeout: 5000
+# Zeit für das Spiegeln in die Datei
+- pressKey: back
+- assertVisible:
+    id: "progress-Wocheneinkauf"
+    text: "2/5"
+- takeScreenshot: geteilt-uebersicht

@@ -80,7 +80,7 @@ fail=0
 if [ $# -gt 0 ]; then FLOWS=("$@"); SUBSET=1; else FLOWS=(flows/*.yaml); SUBSET=0; fi
 for flow in "${FLOWS[@]}"; do
   echo "== $flow"
-  maestro test -e NEXT_LABEL="$NEXT_LABEL" -e SKIP_KEY="$SKIP_KEY" -e WASTE_SKIP="$W2" -e MAESTRO_DEV="${MAESTRO_DEV:-false}" "$flow" || { fail=1; break; }
+  maestro test -e NEXT_LABEL="$NEXT_LABEL" -e SKIP_KEY="$SKIP_KEY" -e WASTE_SKIP="$W2" -e MAESTRO_DEV="${MAESTRO_DEV:-false}" -e SHARE="${SHARE:-}" "$flow" || { fail=1; break; }
 done
 check() { # Datei, erwarteter Text
   if adb shell "cat '$DIR/$1'" | grep -qF -- "$2"; then echo "OK   $1 enthält: $2"; else echo "FEHL $1 enthält nicht: $2"; fail=1; fi

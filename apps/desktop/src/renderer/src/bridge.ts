@@ -1,5 +1,5 @@
 // Brücke zum Main-Prozess: StorageAdapter und Schlüssel-Wert-Speicher über IPC.
-import { DictationError, type ApiProvider, type LocalModelState, type DictationContext, type DictationErrorKind, type DictationResult, type DictationSettings, type KeyValueStore, type StorageAdapter, type TitleSuggester, type TitleSuggestion } from "@markdoist/app";
+import { DictationError, type ApiProvider, type LocalModelState, type DictationContext, type DictationErrorKind, type DictationResult, type DictationSettings, type KeyValueStore, type ShareEvent, type SharePaths, type ShareResult, type ShareTransport, type StorageAdapter, type TitleSuggester, type TitleSuggestion } from "@markdoist/app";
 
 export interface Settings {
   folder: string | null;
@@ -59,6 +59,14 @@ interface Bridge {
     /** „Checkliste einfügen“ (4.11): Einträge aus unformatiertem Text */
     checklist(text: string, list: string): Promise<{ ok: true; items: string[] } | { ok: false; kind: DictationErrorKind; detail?: string; status?: number; provider?: ApiProvider }>;
   };
+  /** Geteilte Listen (4.15): Netz im Main-Prozess */
+  share: {
+    get(id: string): Promise<ShareResult>;
+    patch(id: string, paths: SharePaths): Promise<ShareResult>;
+    open(id: string): Promise<void>;
+    close(id: string): Promise<void>;
+    onEvent(fn: (id: string, e: ShareEvent) => void): () => void;
+  };
   onStorageChanged(fn: (overflow: boolean) => void): () => void;
   onFocus(fn: () => void): () => void;
 }
@@ -85,6 +93,27 @@ export function ipcAdapter(folder: string): StorageAdapter {
     deletePermanently: (ref, h) => s.deletePermanently(folder, ref, h),
     recover: () => s.recover(folder),
     resolveRecovery: (id) => s.resolveRecovery(folder, id),
+  };
+}
+
+/** Verbindung der geteilten Listen über den Main-Prozess (4.15). */
+export function ipcShareTransport(): ShareTransport {
+  const s = bridge().share;
+  return {
+    get: (id) => s.get(id),
+    patch: (id, paths) => s.patch(id, paths),
+    stream(id, onEvent) {
+      const off = s.onEvent((x, e) => {
+        if (x !== id) return;
+        if (e.type === "closed") off();
+        onEvent(e);
+      });
+      void s.open(id);
+      return () => {
+        off();
+        void s.close(id);
+      };
+    },
   };
 }
 

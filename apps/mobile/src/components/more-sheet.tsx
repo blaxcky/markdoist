@@ -1,4 +1,4 @@
-// Blatt „Mehr“ (4.5): Sammlungen mit aufklappbaren Bereichen (Listen, Müllabfuhr, Programmieren) und das Archiv.
+// Blatt „Mehr“ (4.5): Sammlungen mit aufklappbaren Bereichen (Listen, Geteilt, Müllabfuhr, Programmieren) und das Archiv.
 // Wie die Seitenleiste am Desktop; was auf- oder zugeklappt ist, bleibt gerätelokal erhalten.
 import { useEffect, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
@@ -8,10 +8,10 @@ import { kv } from "../repo";
 import { useTheme } from "../theme";
 import { ChevronIcon } from "./icons";
 
-export type MoreGroupKey = "lists" | "waste" | "dev";
+export type MoreGroupKey = "lists" | "shared" | "waste" | "dev";
 type Expanded = Record<MoreGroupKey, boolean>;
 const KEY = "moreExpanded";
-const DEFAULT: Expanded = { lists: true, waste: false, dev: false };
+const DEFAULT: Expanded = { lists: true, shared: true, waste: false, dev: false };
 
 export interface MoreGroup {
   key: MoreGroupKey;

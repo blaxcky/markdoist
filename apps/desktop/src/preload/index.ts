@@ -50,6 +50,17 @@ contextBridge.exposeInMainWorld("markdoist", {
       return () => ipcRenderer.removeListener("dictation:phase", h);
     },
   },
+  share: {
+    get: call("share:get"),
+    patch: call("share:patch"),
+    open: call("share:open"),
+    close: call("share:close"),
+    onEvent(fn: (id: string, e: unknown) => void) {
+      const h = (_e: unknown, id: string, e: unknown) => fn(id, e);
+      ipcRenderer.on("share:event", h);
+      return () => ipcRenderer.removeListener("share:event", h);
+    },
+  },
   onStorageChanged(fn: (overflow: boolean) => void) {
     const h = (_e: unknown, overflow: boolean) => fn(overflow);
     ipcRenderer.on("storage:changed", h);

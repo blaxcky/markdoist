@@ -1,8 +1,8 @@
 // Repository je Ordner und React-Hooks.
 import { useSyncExternalStore } from "react";
-import { Repository, type RepoState } from "@markdoist/app";
+import { Repository, SharedLists, type RepoState } from "@markdoist/app";
 import { Temporal, type Clock } from "@markdoist/core";
-import { bridge, ipcAdapter } from "./bridge";
+import { bridge, ipcAdapter, ipcShareTransport } from "./bridge";
 
 export function systemClock(): Clock {
   return { now: () => Temporal.Now.instant(), timeZone: Temporal.Now.timeZoneId() };
@@ -23,6 +23,10 @@ export const clock = makeClock();
 
 export function createRepository(folder: string): Repository {
   return new Repository({ adapter: ipcAdapter(folder), kv: bridge().kv, folder, clock });
+}
+
+export function createShared(repo: Repository): SharedLists {
+  return new SharedLists({ repo, kv: bridge().kv, transport: ipcShareTransport(), random: (b) => crypto.getRandomValues(b as Uint8Array<ArrayBuffer>) });
 }
 
 export function useRepoState(repo: Repository): RepoState {

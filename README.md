@@ -23,6 +23,8 @@ Jeder Push auf `main` erzeugt ein [GitHub-Release](https://github.com/blaxcky/ma
 
 **Termine beim Erfassen:** „heute“, „morgen“, „bis Freitag“ oder „in 3 Tagen“ im Titel setzen die Frist, „jeden Tag“, „jeden Montag“ oder „alle 2 Wochen“ legen eine Wiederholung an. Der erkannte Termin steht als Chip unter dem Titel und lässt sich dort abwählen.
 
+**Geteilte Listen:** Unter „Geteilt“ den Link einer Liste von [share-list](https://github.com/blaxcky/share-list) einfügen. Eintragen und Abhaken gelten sofort auch auf der Webseite und umgekehrt; ohne Netz holt die App es nach. Die Einträge stehen zusätzlich in einer Markdown-Datei im Ordner, Original bleibt aber das Web.
+
 **Desktop-Tastenkürzel:**
 
 | Taste | Wirkung |
@@ -30,7 +32,7 @@ Jeder Push auf `main` erzeugt ein [GitHub-Release](https://github.com/blaxcky/ma
 | `N` / `Ctrl+N` | neue Aufgabe erfassen |
 | `/` / `Ctrl+F` | suchen |
 | `↑` `↓` / `j` `k` | Aufgabe wählen, `Enter` öffnet den Titel |
-| `Ctrl+1` … `Ctrl+6` | Eingang, Heute, Alle offenen, Erledigt, Listen, Müllabfuhr |
+| `Ctrl+1` … `Ctrl+9` | Eingang, Heute, Geplant, Alle offenen, Erledigt, Listen, Müllabfuhr, Programmieren, Geteilt |
 | `Leertaste` | erledigen / wiederöffnen |
 | `E` | einsortieren (aus dem Eingang) |
 | `D` / `S` / `P` | Frist / Planung / Priorität setzen |

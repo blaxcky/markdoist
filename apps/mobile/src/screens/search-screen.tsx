@@ -56,7 +56,9 @@ export function SearchScreen() {
           ListEmptyComponent={q.trim() ? <Text style={{ color: c.muted, textAlign: "center", padding: 30 }}>Keine Treffer.</Text> : null}
           contentContainerStyle={{ paddingBottom: 40 }}
           renderItem={({ item, index }) =>
-            item.task.fields.isList ? (
+            item.task.fields.isSharedList ? (
+              <ListRow view={item} first={index === 0} last={index === shown.length - 1} onOpen={() => nav.navigate("SharedList", { ref: item.task.ref })} />
+            ) : item.task.fields.isList ? (
               <ListRow view={item} first={index === 0} last={index === shown.length - 1} onOpen={() => nav.navigate("Checklist", { ref: item.task.ref })} />
             ) : item.task.fields.isDevList ? (
               <DevListRow idx={state.index} view={item} first={index === 0} last={index === shown.length - 1} onOpen={() => nav.navigate("DevList", { ref: item.task.ref })} />

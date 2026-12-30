@@ -991,10 +991,12 @@ export interface NewTaskInput {
   /** Serie gleich mit anlegen (4.14); das Repository setzt die Felder, `due` ergibt sich aus der Regel */
   series?: SeriesSpec;
   /**
-   * neue Liste (4.6), Programmier-Liste oder Eintrag einer Programmier-Liste (4.8) statt
+   * neue Liste (4.6), geteilte Liste (4.15), Programmier-Liste oder Eintrag einer Programmier-Liste (4.8) statt
    * Aufgabe; Termine werden dann ignoriert
    */
-  kind?: "list" | "dev-list" | "dev-item";
+  kind?: "list" | "shared-list" | "dev-list" | "dev-item";
+  /** bei `shared-list`: Link der Liste im Web */
+  shareUrl?: string;
   /** bei `dev-item`: ID der Programmier-Liste */
   devList?: string;
   /** bei `dev-item`: Art (4.10) */
@@ -1006,8 +1008,9 @@ export interface NewTaskInput {
 /** Felder, die eine neue Liste über die Aufgabenstandards hinaus bzw. abweichend erhält (4.6). */
 export const NEW_LIST_DATA = { kind: "list", inbox: false } as const;
 
-/** Wie `NEW_LIST_DATA` für eine neue Programmier-Liste bzw. einen Eintrag (4.8). */
+/** Wie `NEW_LIST_DATA` für eine neue geteilte Liste (4.15), Programmier-Liste bzw. einen Eintrag (4.8). */
 export function newDevData(input: NewTaskInput): Record<string, string | boolean> | null {
+  if (input.kind === "shared-list") return { kind: "shared-list", share_url: input.shareUrl ?? "", inbox: false };
   if (input.kind === "dev-list") return { kind: "dev-list", inbox: false };
   if (input.kind === "dev-item")
     return {
@@ -1027,6 +1030,7 @@ export function newTaskText(input: NewTaskInput, ctx: ActionContext): { id: stri
   const note = input.note ?? "";
   const body = note === "" ? "" : note.endsWith("\n") ? note : `${note}\n`;
   if (input.kind === "dev-item" && !input.devList) throw new Error("Eintrag ohne Programmier-Liste");
+  if (input.kind === "shared-list" && !input.shareUrl) throw new Error("Geteilte Liste ohne Link");
   if (input.kind) {
     // `status` und `inbox: false` stehen nur für ältere App-Stände da, die `kind` nicht kennen.
     const text = createFileText(
@@ -1035,6 +1039,7 @@ export function newTaskText(input: NewTaskInput, ctx: ActionContext): { id: stri
         ["format_version", BASE_FORMAT_VERSION],
         ["title", input.title.trim()],
         ["kind", input.kind],
+        ["share_url", input.kind === "shared-list" ? input.shareUrl : undefined],
         ["dev_list", input.kind === "dev-item" ? input.devList : undefined],
         ["dev_type", input.kind === "dev-item" && input.devType ? input.devType : undefined],
         ["title_pending", input.kind === "dev-item" && input.titlePending ? true : undefined],

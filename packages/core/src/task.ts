@@ -2,6 +2,7 @@
 import { parseDateValue, type DateValue } from "./dates";
 import { parseSimpleFrontmatter } from "./fastyaml";
 import { parseFrontmatter, splitFile, type SplitFile, type YamlValue } from "./frontmatter";
+import { parseShareLink } from "./share";
 import { isUlid } from "./ulid";
 
 /** Höchste lesbare Formatversion (3.2). Version 2 = Version 1 plus feste Terminlisten (5.7);
@@ -78,6 +79,10 @@ export interface TaskFields {
   recurrence: string | null;
   /** einfache Liste (`kind: list`, 4.6) statt Aufgabe */
   isList: boolean;
+  /** geteilte Liste (`kind: shared-list`, 4.15): Abbild einer Liste im Web */
+  isSharedList: boolean;
+  /** Nummer der Liste im Web aus `share_url`; null = Link fehlt oder ist unbrauchbar */
+  shareId: string | null;
   /** Programmier-Liste (`kind: dev-list`, 4.8) */
   isDevList: boolean;
   /** Eintrag einer Programmier-Liste (`kind: dev-item`, 4.8) */
@@ -311,6 +316,8 @@ export function readTaskFile(input: ReadInput): IndexedFile {
     completedDate: str("completedDate"),
     recurrence: "recurrence" in data && data.recurrence !== null ? String(data.recurrence) : null,
     isList: data.kind === "list",
+    isSharedList: data.kind === "shared-list",
+    shareId: data.kind === "shared-list" && typeof data.share_url === "string" ? parseShareLink(data.share_url) : null,
     isDevList: data.kind === "dev-list",
     isDevItem: data.kind === "dev-item",
     devList: data.kind === "dev-item" && typeof data.dev_list === "string" && data.dev_list.trim() ? data.dev_list.trim() : null,

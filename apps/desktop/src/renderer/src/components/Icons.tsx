@@ -258,6 +258,13 @@ export const IconCode = (p: P) => (
     <path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5.5l-3 13" />
   </Svg>
 );
+/** Zwei Personen (geteilte Listen, 4.15) */
+export const IconShared = (p: P) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8.5" r="3.25" />
+    <path d="M3 19.5c0-3.3 2.6-5.5 6-5.5s6 2.2 6 5.5M15.5 5.6a3.25 3.25 0 0 1 0 5.8M17.5 14.5c2.1.8 3.5 2.6 3.5 5" />
+  </Svg>
+);
 /** Mikrofon (Diktieren, 4.9) */
 export const IconMic = (p: P) => (
   <Svg {...p}>

@@ -7,7 +7,7 @@ import { FsAdapter } from "./fsAdapter";
 import { LocalStore, loadSettings, saveSettings, type Settings } from "./settings";
 import { stepZoom, zoomCommand, type ZoomCommand } from "./zoom";
 import { DictationService } from "./dictation";
-import { LOCAL_MODEL, type ApiProvider, type DictationContext, type DictationSettings, type FetchLike, type LocalModelInfo } from "@markdoist/app";
+import { createShareTransport, LOCAL_MODEL, type ApiProvider, type DictationContext, type DictationSettings, type FetchLike, type LocalModelInfo, type ShareFetch, type SharePaths } from "@markdoist/app";
 import { FakeEngine, LocalModelStore, SherpaEngine } from "./localStt";
 
 // Datenverzeichnis: ~/.config/markdoist (Plan 3.1). Für Tests überschreibbar.
@@ -52,6 +52,11 @@ const dictation = new DictationService(
   undefined,
   local,
 );
+
+// Geteilte Listen (4.15): Das Netz liegt im Main-Prozess, der Renderer darf nur zu Listennummern sprechen.
+// MARKDOIST_SHARE_BASE_URL nur für E2E-Tests.
+const share = createShareTransport({ fetch: fetch as unknown as ShareFetch, base: process.env.MARKDOIST_SHARE_BASE_URL });
+const shareStreams = new Map<string, () => void>();
 
 /** Einstellungen ohne Diktier-Geheimnisse für den Renderer */
 function publicSettings() {
@@ -232,6 +237,24 @@ function registerIpc() {
     }),
   );
 
+  ipcMain.handle("share:get", (_e, id: string) => share.get(String(id)));
+  ipcMain.handle("share:patch", (_e, id: string, paths: SharePaths) => share.patch(String(id), paths));
+  ipcMain.handle("share:open", (e, id: string) => {
+    const key = String(id);
+    shareStreams.get(key)?.();
+    const stop = share.stream(key, (event) => {
+      // Nur der aktuelle Strom meldet: Ein ersetzter darf den neuen nicht als geschlossen melden.
+      if (shareStreams.get(key) !== stop) return;
+      if (event.type === "closed") shareStreams.delete(key);
+      if (!e.sender.isDestroyed()) e.sender.send("share:event", key, event);
+    });
+    shareStreams.set(key, stop);
+  });
+  ipcMain.handle("share:close", (_e, id: string) => {
+    shareStreams.get(String(id))?.();
+    shareStreams.delete(String(id));
+  });
+
   ipcMain.handle("kv:get", (_e, k: string) => store.get(k));
   ipcMain.handle("kv:set", (_e, k: string, v: string) => store.set(k, v));
   ipcMain.handle("kv:delete", (_e, k: string) => store.delete(k));
@@ -273,5 +296,6 @@ void app.whenReady().then(async () => {
 
 app.on("window-all-closed", () => {
   unwatch?.();
+  for (const stop of shareStreams.values()) stop();
   app.quit();
 });

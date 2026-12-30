@@ -36,7 +36,7 @@ import { writeResultMessage } from "./texts";
 
 export type Outcome =
   /** undoable: true genau dann, wenn die Aktion einen Undo-Eintrag angelegt hat (4.4) */
-  | { status: "ok"; message?: string; ref?: string; undoable?: boolean }
+  | { status: "ok"; message?: string; ref?: string; undoable?: boolean; /** Rücknahme direkt an der Meldung, wo es keinen Verlauf gibt (geteilte Listen, 4.15) */ undo?: () => void }
   | { status: "noop" }
   | { status: "blocked"; message: string }
   | { status: "conflict"; message: string; ref: string; mine?: string; theirs?: string }
@@ -806,6 +806,40 @@ export class Repository {
       return this.failed(res);
     }
     return { status: "conflict", ref, message: "Datei ändert sich laufend – bitte erneut versuchen" };
+  }
+
+  /**
+   * Stand einer geteilten Liste aus dem Web in ihre Datei spiegeln (4.15). Kein Undo und kein neues
+   * `dateModified`: Das Original steht im Web, und gleicher Stand soll auf jedem Gerät dieselben Bytes ergeben.
+   */
+  mirrorShared(ref: string, title: string, body: string): Promise<Outcome> {
+    return this.enqueue(ref, async () => {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const block = this.writeBlock(ref);
+        if (block) return block;
+        const known = this.files.get(ref);
+        if (!known) return { status: "error", message: "Datei nicht gefunden" };
+        let fresh;
+        try {
+          fresh = await this.adapter.read(ref);
+        } catch (e) {
+          return { status: "error", message: errMessage(e) };
+        }
+        const f = fileFromRead(ref, known.name, fresh);
+        if (f.kind !== "task" || f.readOnly || !f.fields.isSharedList) return { status: "blocked", message: "Keine geteilte Liste" };
+        if (f.fields.title === title && f.body === body) return { status: "noop" };
+        const applied = applyPlan(f.text, { kind: "edit", set: f.fields.title === title ? {} : { title }, remove: [], body });
+        if (!applied.ok) return { status: "error", message: `Selbstprüfung fehlgeschlagen: ${applied.message}` };
+        const res = await this.adapter.write(ref, applied.text, fresh.hash);
+        if (res.status === "ok") {
+          this.setFile(ref, known.name, applied.text, res.hash);
+          this.emit();
+          return { status: "ok", undoable: false };
+        }
+        if (res.status !== "conflict" || res.recovery) return this.failed(res);
+      }
+      return { status: "conflict", ref, message: "Datei ändert sich laufend" };
+    }) as Promise<Outcome>;
   }
 
   private setFile(ref: string, name: string, text: string, hash: string, invalidUtf8?: boolean) {

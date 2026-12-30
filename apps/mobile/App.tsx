@@ -4,11 +4,12 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
-import type { Repository } from "@markdoist/app";
+import type { Repository, SharedLists } from "@markdoist/app";
 import { T } from "@markdoist/app";
 import SafStorage from "./modules/saf-storage/src/SafStorageModule";
 import { createRepository, DOCUMENTS_URI, kv, loadFolder, RepoContext, saveFolder, systemClock, type Folder } from "./src/repo";
 import { NotifyProvider } from "./src/notify";
+import { createShared, SharedContext } from "./src/shared";
 import { RootNavigator, linking, navigationRef } from "./src/navigation";
 import { FolderContext } from "./src/folder";
 import { dark, light, ThemeSettingContext, type ThemeSetting } from "./src/theme";
@@ -18,6 +19,7 @@ export default function App() {
   const [setting, setSetting] = useState<ThemeSetting>("system");
   const [folder, setFolder] = useState<Folder | null | undefined>(undefined);
   const [repo, setRepo] = useState<Repository | null>(null);
+  const [shared, setShared] = useState<SharedLists | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,18 +56,25 @@ export default function App() {
   useEffect(() => {
     if (!folder) return;
     const r = createRepository(folder);
+    const s = createShared(r);
     setRepo(r);
+    setShared(s);
     void r.open();
-    return () => r.close();
+    return () => {
+      s.close();
+      r.close();
+    };
   }, [folder]);
 
   // Zurückwechseln: Heute neu auswerten und abgleichen, nach längerer Pause vollständig (3.3, 7.1).
   useEffect(() => {
-    if (!repo) return;
+    if (!repo || !shared) return;
     // Nur ein echter Wechsel zurück zählt: Ein „active“ beim Kaltstart ohne vorheriges Verlassen löst keinen
     // zusätzlichen Abgleich neben dem Startabgleich aus.
     let leftAt: number | null = null;
     const sub = AppState.addEventListener("change", (s) => {
+      // Geteilte Listen (4.15) halten nur im Vordergrund eine Verbindung.
+      shared.setActive(s === "active");
       if (s !== "active") {
         leftAt ??= Date.now();
         return;
@@ -90,7 +99,7 @@ export default function App() {
       sub.remove();
       clearTimeout(timer);
     };
-  }, [repo]);
+  }, [repo, shared]);
 
   const navTheme = useMemo(
     () => ({ ...(isDark ? DarkTheme : DefaultTheme), colors: { ...(isDark ? DarkTheme : DefaultTheme).colors, background: c.bg, card: c.surface, text: c.fg, border: c.outline, primary: c.primary } }),
@@ -99,7 +108,7 @@ export default function App() {
 
   let content;
   if (folder === undefined) content = <ActivityIndicator style={{ flex: 1 }} color={c.primary} />;
-  else if (!folder || !repo) {
+  else if (!folder || !repo || !shared) {
     content = (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24, backgroundColor: c.bg }}>
         <Text style={{ fontSize: 28, fontWeight: "600", color: c.fg }}>{T.appName}</Text>
@@ -115,6 +124,7 @@ export default function App() {
   } else {
     content = (
       <RepoContext value={repo}>
+        <SharedContext value={shared}>
         <FolderContext value={{ name: folder.name, choose }}>
           <NotifyProvider>
             <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
@@ -122,6 +132,7 @@ export default function App() {
             </NavigationContainer>
           </NotifyProvider>
         </FolderContext>
+        </SharedContext>
       </RepoContext>
     );
   }

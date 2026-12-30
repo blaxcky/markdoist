@@ -5,6 +5,7 @@ export * from "./hash";
 export * from "./filename";
 export * from "./task";
 export * from "./checklist";
+export * from "./share";
 export * from "./actions";
 export * from "./recurrence/rule";
 export * from "./recurrence/engine";

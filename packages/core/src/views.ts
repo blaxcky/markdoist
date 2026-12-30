@@ -276,8 +276,8 @@ export function compareBy(
 // Ansichten
 
 const isDev = (v: TaskView) => v.task.fields.isDevList || v.task.fields.isDevItem;
-/** Listen (4.6) und Programmieren (4.8) erscheinen in keiner Aufgabenansicht. */
-const isList = (v: TaskView) => v.task.fields.isList || isDev(v);
+/** Listen (4.6), geteilte Listen (4.15) und Programmieren (4.8) erscheinen in keiner Aufgabenansicht. */
+const isList = (v: TaskView) => v.task.fields.isList || v.task.fields.isSharedList || isDev(v);
 /** offene Aufgabe */
 const isOpen = (v: TaskView) => v.task.fields.status !== "done" && !isList(v);
 
@@ -659,6 +659,13 @@ export function listsView(idx: Index, opts: ListOptions = DEFAULT_LIST_OPTIONS):
     opts,
     listProgress,
   );
+}
+
+/** Geteilte Listen (4.15) nach Titel; ihre Datei ändert sich auch von außen, „zuletzt geändert“ wäre unruhig. */
+export function sharedListsView(idx: Index): TaskView[] {
+  return idx.tasks
+    .filter((v) => v.task.fields.isSharedList)
+    .sort((a, b) => collator.compare(a.task.fields.title, b.task.fields.title));
 }
 
 /** Filtert und sortiert Listen nach den Übersichtsoptionen (4.6, 4.8). */

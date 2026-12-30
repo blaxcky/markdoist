@@ -8,6 +8,8 @@ M0–M8 sind umgesetzt und abgenommen; Version 1.0 ist veröffentlicht. Am 18.10
 
 **Umgesetzt am 28.10.2026 (M9):** Müllabfuhr mit ICS-Import (4.7), Serien mit fester Terminliste (5.7) und die kompaktere untere Leiste am Handy (4.5). Abnahmenotiz in `docs/ABNAHME.md`.
 
+**Umgesetzt am 30.12.2026:** Geteilte Listen: Link einer share-list-Liste einfügen und live mit dem Web abhaken, Bereich „Geteilt“ (4.15).
+
 **Umgesetzt am 26.12.2026:** Termine im Titel der Erfassung erkennen („heute“, „jeden Tag“) auf Desktop und Android (4.14).
 
 **Umgesetzt am 21.12.2026:** Neues Aussehen am Desktop: einheitliche Bewegung, Abhaken mit Strich, Menüs und Dialoge mit Herkunft, Detaildialog nach Inhalt, leichtere Seitenleiste, schlankes Erfassen, Filter als Chips (4.3–4.5). Android folgt gesondert.
@@ -575,13 +577,13 @@ Das Filtermodell ist ein serialisierbares Objekt. Gespeicherte eigene Listen (ge
     - Seitenleiste: Symbole 20 px, die Markierung gleitet zum neuen Eintrag, Bereiche klappen weich auf, die ganze Leiste schiebt sich ein und aus.
     - **Ruhige Aufgabenzeile** (Nr. 2, Wunsch vom 22.12.2026) als Schalter im Kontomenü, standardmäßig aus, gespeichert als `quietRows` in `settings.json`: runde Fläche beim Überfahren statt Trennlinien, Datum und Eingang rechts, Aktionen mit 18-px-Symbolen in der Zeile (ohne Stift, der Klick auf die Zeile öffnet das Detail). In „Heute“ entfällt das Wort „Heute“, Uhrzeiten bleiben.
     - Nicht gewählt: „Heute“ als Tagesübersicht (Nr. 8), neue Farben und Schrift (Nr. 9). Verworfen: Detail als Seitenpanel, Befehlspalette.
-  - **Seitenleiste in Bereichen** (Entwurf „Variante B“ vom 11.11.2026, Design-Fläche „Markdoist Seitenleiste“): oben Erfassen und Suche, darunter ohne Überschrift Eingang (Zähler), Heute (Zähler), Geplant und Alle offenen. Abschnitt **Sammlungen** mit Listen, Müllabfuhr und Programmieren, Abschnitt **Archiv** mit Erledigt, Probleme (nur bei Bedarf), Verlauf und Papierkorb (Zähler). Der Ordnername steht nur noch im Kontomenü.
+  - **Seitenleiste in Bereichen** (Entwurf „Variante B“ vom 11.11.2026, Design-Fläche „Markdoist Seitenleiste“): oben Erfassen und Suche, darunter ohne Überschrift Eingang (Zähler), Heute (Zähler), Geplant und Alle offenen. Abschnitt **Sammlungen** mit Listen, Geteilt (4.15), Müllabfuhr und Programmieren, Abschnitt **Archiv** mit Erledigt, Probleme (nur bei Bedarf), Verlauf und Papierkorb (Zähler). Der Ordnername steht nur noch im Kontomenü.
     - Ein Klick auf den Namen eines Bereichs öffnet wie bisher die Übersicht. Der Pfeil rechts klappt den Bereich auf und zeigt Unterpunkte, die direkt öffnen: bei Listen und Programmieren die drei zuletzt geänderten Listen mit der Zahl offener Einträge (kein eigener Eintrag „Alle n Listen“ mehr, Wunsch vom 13.11.2026: der Klick auf den Bereichsnamen zeigt ohnehin alle); bei der Müllabfuhr alle Abfuhrarten mit nächstem Abholtag („Fr 13.11.“) und einem Farbpunkt der Tonne (am Namen erkannt: Bio braun, Papier blau, Gelb/Verpackung gelb, Glas grün, Rest grau, sonst neutral).
     - Zugeklappt zeigt der Bereich eine Zusammenfassung: die Zahl der Listen. Die Müllabfuhr zeigt dort keinen Abholtag mehr (Wunsch vom 13.11.2026: überladen); die Abholtage stehen an den Abfuhrarten. Die Markierung trägt der geöffnete Unterpunkt, wenn er sichtbar ist, sonst der Bereich.
     - Beim Überfahren erscheint ein „+“: Neue Liste, Kalender importieren bzw. Neue Programmier-Liste; es öffnet die Übersicht mit dem Eingabefeld bzw. dem Importdialog.
     - Auch die Abschnittsüberschriften klappen ihren Abschnitt zu. Was auf- und zugeklappt ist, bleibt gerätelokal erhalten (Standard: Listen und Programmieren auf, Müllabfuhr zu).
   - Tasten:
-    - Navigation und Ansichten: `N`/Ctrl+N erfassen, `/` bzw. Ctrl+F suchen, ↑/↓ bzw. `j`/`k` wählen, Enter für Details, Ctrl+1…8 für Eingang, Heute, Geplant, Alle offenen, Erledigt, Listen, Müllabfuhr und Programmieren; „Probleme“ hat kein Kürzel, weil die Ansicht nur bei Bedarf erscheint.
+    - Navigation und Ansichten: `N`/Ctrl+N erfassen, `/` bzw. Ctrl+F suchen, ↑/↓ bzw. `j`/`k` wählen, Enter für Details, Ctrl+1…9 für Eingang, Heute, Geplant, Alle offenen, Erledigt, Listen, Müllabfuhr, Programmieren und Geteilt (4.15); „Probleme“ hat kein Kürzel, weil die Ansicht nur bei Bedarf erscheint.
     - Aufgabenaktionen: Leertaste erledigt/öffnet wieder, `E` sortiert ein, `D` setzt die Frist, `S` plant ein, `P` setzt die Priorität, Entf löscht.
     - Sonstiges: Ctrl+Z macht rückgängig, F5 liest neu ein, Ctrl+Plus/Ctrl+Minus vergrößern/verkleinern die Ansicht (auch Ctrl+Mausrad), Ctrl+0 stellt die Normalgröße her.
   - **Maustasten Zurück/Vor** (Wunsch vom 26.11.2026): führen einen Schritt zurück bzw. vor durch die besuchten Orte, etwa von einer Programmier-Liste zur Übersicht und weiter in die vorige Ansicht. Ein Ort ist die Ansicht samt geöffneter Liste, Programmier-Liste oder Abfuhrart [V]; die Suche und der Detaildialog zählen nicht als Ort: Zurück schließt zuerst ein offenes Detail, dann eine aktive Suche. Ein neuer Ort nach Zurück verwirft die Vor-Schritte, wie im Browser. Gelöschte Listen werden übersprungen, umbenannte über ihre ID nachgeführt. Unter anderen Dialogen wirken die Tasten nicht. Der Verlauf gilt für die Sitzung (höchstens 50 Orte). Kein Gegenstück am Handy; dort gibt es die Zurück-Geste.
@@ -591,7 +593,7 @@ Das Filtermodell ist ein serialisierbares Objekt. Gespeicherte eigene Listen (ge
   - Keine systemweite Schnellerfassung [F, F008]. Erfasst wird im App-Fenster (`N`/Ctrl+N).
 - **Android:**
   - Untere Navigation mit fünf Reitern: Eingang, Heute, Geplant, Alle, ⋯ Mehr (Entscheidung 09.11.2026; davor seit 28.10.2026 vier Reiter ohne Geplant, ursprünglich fünf mit Erledigt und Listen). Suche in der Kopfzeile, Plus-Button zum Erfassen, Ziehen nach unten zum Neueinlesen.
-  - **Mehr:** Der Reiter wechselt nicht selbst die Ansicht, sondern öffnet ein Blatt von unten (wie die übrigen Blätter der App). Es ist wie die Seitenleiste am Desktop geordnet (11.11.2026): Gruppe **Sammlungen** mit Listen, Müllabfuhr und Programmieren, Gruppe **Archiv** mit Erledigt, Verlauf und Papierkorb (Zähler). „Müllabfuhr“ erscheint nur, wenn es mindestens eine Müllabfuhr-Serie gibt, weil am Handy nicht importiert wird (4.7).
+  - **Mehr:** Der Reiter wechselt nicht selbst die Ansicht, sondern öffnet ein Blatt von unten (wie die übrigen Blätter der App). Es ist wie die Seitenleiste am Desktop geordnet (11.11.2026): Gruppe **Sammlungen** mit Listen, Geteilt (4.15), Müllabfuhr und Programmieren, Gruppe **Archiv** mit Erledigt, Verlauf und Papierkorb (Zähler). „Müllabfuhr“ erscheint nur, wenn es mindestens eine Müllabfuhr-Serie gibt, weil am Handy nicht importiert wird (4.7).
     - Ein Tippen auf den Namen öffnet die Übersicht; solange eine dieser Übersichten aktiv ist, trägt „Mehr“ die hinterlegte Pille. Die Zurück-Taste führt von dort zur zuletzt gewählten Hauptansicht (Eingang, Heute, Geplant oder Alle).
     - Der Pfeil rechts klappt einen Bereich auf; die Unterpunkte sind dieselben wie am Desktop (drei zuletzt geänderte Listen, Abfuhrarten mit Abholtag und Farbpunkt). Ein Unterpunkt öffnet die Liste bzw. Abfuhrart direkt; Zurück führt in die Ansicht, aus der das Blatt geöffnet wurde. Zugeklappt steht die Zusammenfassung rechts. Was aufgeklappt ist, bleibt gerätelokal erhalten (Standard: nur Listen auf).
     - Verlauf und Papierkorb bleiben zusätzlich im ⋮-Menü der Kopfzeile.
@@ -853,6 +855,30 @@ Wunsch vom 26.12.2026: „Eingaben wie heute oder jeden Tag automatisch erkennen
 - **Anzeige und Abwählen:** Ein Chip zeigt den Termin, bevor angelegt wird („Heute“, „täglich“): Desktop in der Fußzeile statt „Eingang“, Android als erster Chip. Das Kreuz (Android: Tipp auf den Chip) wählt ihn ab, das Wort bleibt dann im Titel; neu getippt wird es wieder erkannt.
 - **Datei:** `inbox: true` bleibt (4.1). Aufgabe und Serie entstehen in einem Schreibvorgang, ein Rückgängig entfernt beides. Die Erkennung ist regelbasiert und braucht kein Netz (`packages/app/src/quickDate.ts`).
 - **Nicht erkannt:** Uhrzeiten und Kalenderdaten wie „24.12.“; sie bleiben im Titel stehen.
+
+### 4.15 Geteilte Listen [F]/[V]
+
+Wunsch vom 30.12.2026, Entscheidungen in `.fragen/2026-12-30-1313-geteilte-einkaufsliste.md` [F]; Umsetzung [V].
+
+- **Zweck [F]:** Die gemeinsame Einkaufsliste liegt im Web ([share-list](https://github.com/blaxcky/share-list), jeder mit dem Link hat Zugriff). Man fügt den Link in Markdoist ein und trägt dort ein und hakt ab; das gilt sofort auch auf der Webseite, und Änderungen des Partners erscheinen sofort in der App.
+- **Umfang [F]:** nur vorhandene Links einfügen. Neue geteilte Listen legt man auf der Webseite an.
+- **Ort [F]:** eigener Bereich „Geteilt“ unter Sammlungen, nach „Listen“. Desktop: Seitenleiste, Ctrl+9. Android: ⋯ Mehr → Geteilt. Er zeigt alle geteilten Listen nach Titel. Sie erscheinen in keiner Aufgabenansicht und nicht unter „Listen“, aber in der Suche.
+- **Link:** `https://blaxcky.github.io/share-list/#<12 Ziffern>`, auch mitten in einem Nachrichtentext, oder nur die Nummer. Beim Einfügen prüft die App die Liste im Web; ohne Netz geht das nicht. Ein schon eingefügter Link öffnet die vorhandene Liste.
+- **Datei [F]/[V]:** Die Einträge stehen auch in einer Markdown-Datei im Aufgabenordner: `kind: shared-list`, `share_url`, `title`, dazu `status: open` und `inbox: false` wie bei Listen. Der Body ist das Abbild des Webs: Einträge ohne Abschnitt, dann je Abschnitt eine Überschrift `## …`.
+  - Das Original ist das Web. Die App schreibt den bestätigten Stand kurz nach jeder Änderung in die Datei. **Änderungen direkt in der Datei gehen nicht ins Web** und werden beim nächsten Abgleich ersetzt.
+  - Der Inhalt hängt nur vom Stand im Web ab, `dateModified` bleibt stehen. Zwei Geräte mit demselben Stand schreiben also dieselben Bytes; das vermeidet Konfliktkopien der Ordner-Synchronisierung.
+  - Das Spiegeln erzeugt keine Einträge im Verlauf.
+- **Geöffnete Liste:** wie eine eigene Liste (4.6), offene Einträge zusätzlich nach Abschnitt, unten „Abgehakt (n)“. Neben der Zählung steht der Zustand: „Live“, „Offline, letzter Stand“ oder „Offline, n Änderungen werden nachgeholt“.
+- **Aktionen [F]:** eintragen, abhaken, Text ändern, Eintrag löschen und „Abgehakte entfernen“ (beides mit „Rückgängig“ an der Meldung, der Eintrag kommt an seine alte Stelle), umbenennen, „Checkliste einfügen“ (4.11), Link kopieren und im Browser öffnen. Android öffnet statt „Kopieren“ das Teilen-Blatt, das auch kopieren kann [V].
+- **Entfernen:** „Aus Markdoist entfernen“ legt nur die Datei in den Papierkorb. Im Web bleibt die Liste.
+- **Abgleich [V]:**
+  - Datenbank der Webseite (Firebase Realtime Database) über HTTP: Livestrom, solange die Liste offen und die App im Vordergrund ist. Beim Start, beim Zurückwechseln und beim Ziehen in der Übersicht gleicht sie jede geteilte Liste einmal ab. Ohne geteilte Liste geht nichts ins Netz.
+  - Änderungen erscheinen sofort, liegen bis zur Bestätigung gerätelokal bereit und werden der Reihe nach geschrieben. Ohne Netz bleiben sie auch über einen Neustart erhalten und werden nachgeholt. Geschrieben werden nur die geänderten Felder; ändern beide denselben Haken, gilt der zuletzt angekommene.
+  - Haken oder Text an einem inzwischen gelöschten Eintrag fallen still weg. Andere Ablehnungen meldet die App.
+  - Grenzen der Webseite gelten: 500 Einträge, 200 Zeichen je Eintrag, 80 je Titel.
+  - Am Desktop liegt das Netz im Main-Prozess, der Renderer kann nur Listennummern ansprechen.
+- **Datenschutz:** Wer den Link hat, kann die Liste lesen und ändern. Der Link steht im Klartext in der Datei.
+- **Nicht vorgesehen [F]/[V]:** geteilte Listen in der App anlegen, eigene Listen teilen, Reihenfolge ziehen, Benachrichtigungen, Übernahme von Änderungen aus der Markdown-Datei ins Web.
 
 ## 5. Wiederholungen
 
@@ -1237,6 +1263,7 @@ Jeder Meilenstein endet mit grünen automatisierten Tests und einer kurzen Abnah
 | AK-56 | Anbieter (4.12): Mit Claude als Text-Anbieter geht der Rohtext an `/v1/messages` mit `claude-haiku-5-5`; der bereinigte Text wird angehängt, der Titelvorschlag setzt Titel und Art, „Checkliste einfügen“ fügt die Einträge ein. Eine Ablehnung ergibt den Rohtext. Mit Groq bzw. Gemini geht die Aufnahme an den jeweiligen Endpunkt. Mit „Auf dem Gerät“ und heruntergeladenem Modell erkennt die App einen deutschen Satz ohne Netz; ohne Modell erscheint der Hinweis und die Einstellungen öffnen sich. Alte Einstellungen ergeben OpenAI für beides. Jeder Schlüssel ist nur maskiert sichtbar. |
 | AK-57 | Diktieren bei normalen Aufgaben (4.13): Mit gestellter Erkennung „äh also der Knopf soll äh rot sein“ ergibt „Titel diktieren“ in der Erfassung genau diesen Text im Titelfeld, ohne Anfrage an das Textmodell, auch bei eingeschalteter Bereinigung; die Beschreibung wird zu „Der Knopf soll rot sein.“. Angelegt wird erst auf Knopfdruck. Im Detail ersetzt das Titelmikrofon den Titel in der Datei, ein Rückgängig stellt die Datei byte-genau wieder her; das Beschreibungsmikrofon hängt den bereinigten Text mit Leerzeile an. Listen haben kein Mikrofon. |
 | AK-58 | Termine im Titel (4.14), Uhr 12.10.2026: „heute Müll rausbringen“ ergibt „Müll rausbringen“ mit `due: 2026-10-12` und steht in Heute. „Tabletten nehmen jeden Tag“ ergibt eine aktive Serie `FREQ=DAILY`, erster Termin heute, in einem Schreibvorgang. Nach dem Abwählen von „Heute“ in „Heute Show sehen“ bleibt der Titel unverändert und die Aufgabe ohne Termin. |
+| AK-59 | Geteilte Listen (4.15): Nach dem Einfügen des Links steht die Liste unter „Geteilt“, in keiner Aufgabenansicht und nicht unter „Listen“; die Datei hat `kind: shared-list`, den Link und dieselben Einträge. Abhaken, Eintragen, Ändern und Löschen kommen im Web an, Änderungen im Web ohne Zutun in der App und in der Datei. Ohne Netz abgehakt, App beendet, mit Netz neu gestartet: Der Haken ist im Web. Gleicher Stand auf zwei Geräten ergibt byte-gleiche Dateien. „Entfernen“ lässt die Liste im Web. |
 
 ## 10. Build-Plan
 

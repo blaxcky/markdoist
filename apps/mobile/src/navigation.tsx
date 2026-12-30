@@ -1,5 +1,5 @@
 // Navigation (Plan 4.5, 4.6, 4.8): untere Leiste Eingang/Heute/Geplant/Alle/⋯ Mehr, Stack für Detail und Dialoge.
-// „Mehr“ öffnet ein Blatt mit den Sammlungen Listen, Müllabfuhr und Programmieren (aufklappbar, Unterpunkte direkt öffnen)
+// „Mehr“ öffnet ein Blatt mit den Sammlungen Listen, Geteilt, Müllabfuhr und Programmieren (aufklappbar, Unterpunkte direkt öffnen)
 // und dem Archiv mit Erledigt, Verlauf und Papierkorb; die Übersichten bleiben Reiter des Tab-Navigators, nur ohne eigenen Knopf.
 // Kopfzeilen der Listen zeichnet die Liste selbst (components/list-header).
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,6 +21,8 @@ import { CaptureScreen } from "./screens/capture-screen";
 import { AddItemScreen } from "./screens/add-item-screen";
 import { PasteChecklistScreen } from "./screens/paste-checklist-screen";
 import { NewListScreen } from "./screens/new-list-screen";
+import { SharedLinkScreen, SharedListsScreen } from "./screens/shared-lists-screen";
+import { SharedListScreen } from "./screens/shared-list-screen";
 import { SearchScreen } from "./screens/search-screen";
 import { ProblemsScreen } from "./screens/problems-screen";
 import { TrashScreen } from "./screens/trash-screen";
@@ -33,27 +35,31 @@ import { useRepoState } from "./repo";
 import { useTheme } from "./theme";
 import { DevItemOptionsSheet, FilterProvider, FilterSheet, ListOptionsSheet } from "./filter";
 import { MoreSheet } from "./components/more-sheet";
-import { BinIcon, CalendarIcon, CheckCircleIcon, ChecklistIcon, CodeIcon, Glyph, GridIcon, InboxIcon, MoreIcon, TilesIcon, TrashIcon } from "./components/icons";
+import { BinIcon, CalendarIcon, CheckCircleIcon, ChecklistIcon, CodeIcon, Glyph, GridIcon, InboxIcon, MoreIcon, SharedIcon, TilesIcon, TrashIcon } from "./components/icons";
 
-export type Tabs = { Inbox: undefined; Today: undefined; Planned: undefined; All: undefined; More: undefined; Done: undefined; Lists: undefined; Waste: undefined; Dev: undefined };
+export type Tabs = { Inbox: undefined; Today: undefined; Planned: undefined; All: undefined; More: undefined; Done: undefined; Lists: undefined; Shared: undefined; Waste: undefined; Dev: undefined };
 type MainTab = "Inbox" | "Today" | "Planned" | "All";
 const MAIN_TABS: readonly string[] = ["Inbox", "Today", "Planned", "All"];
 /** Ansichten hinter „Mehr“ (4.5): eigene Reiter ohne Knopf in der Leiste. */
-const MORE_TABS: readonly string[] = ["Done", "Lists", "Waste", "Dev"];
+const MORE_TABS: readonly string[] = ["Done", "Lists", "Shared", "Waste", "Dev"];
 /** Route `DevList` für die Einträge ohne vorhandene Liste (4.8) */
 export const DEV_ORPHANS = "::ohne-liste";
 export type RootStack = {
   Main: NavigatorScreenParams<Tabs> | undefined;
   Detail: { ref: string };
   Checklist: { ref: string };
+  /** geteilte Liste (4.15) */
+  SharedList: { ref: string };
+  /** Link einer geteilten Liste einfügen (4.15) */
+  SharedLink: undefined;
   /** Programmier-Liste (4.8); `DEV_ORPHANS` = Einträge ohne Liste */
   DevList: { ref: string };
   /** eine Abfuhrart (4.7) */
   WasteType: { ref: string };
   /** Startwerte: Erfassung erneut öffnen, wenn das Schreiben im Hintergrund scheiterte (7.6) */
   Capture: { title?: string; note?: string; ignored?: string[] } | undefined;
-  /** `dev`: Eintrag einer Programmier-Liste (4.8) statt Listeneintrag */
-  AddItem: { ref: string; dev?: boolean };
+  /** `dev`: Eintrag einer Programmier-Liste (4.8), `shared`: einer geteilten Liste (4.15) statt Listeneintrag */
+  AddItem: { ref: string; dev?: boolean; shared?: boolean };
   /** „Checkliste einfügen“ in eine Liste (4.11) */
   PasteChecklist: { ref: string };
   NewList: { title?: string; dev?: boolean } | undefined;
@@ -213,6 +219,9 @@ function TabsNav({ navigation }: NativeStackScreenProps<RootStack, "Main">) {
         <Tab.Screen name="Lists" options={{ title: T.views.lists, ...hidden }}>
           {() => <MoreTarget><ListsScreen /></MoreTarget>}
         </Tab.Screen>
+        <Tab.Screen name="Shared" options={{ title: T.views.shared, ...hidden }}>
+          {() => <MoreTarget><SharedListsScreen /></MoreTarget>}
+        </Tab.Screen>
         <Tab.Screen name="Waste" options={{ title: T.views.waste, ...hidden }}>
           {() => <MoreTarget><WasteScreen /></MoreTarget>}
         </Tab.Screen>
@@ -232,6 +241,15 @@ function TabsNav({ navigation }: NativeStackScreenProps<RootStack, "Main">) {
             onOpen: () => openTab("Lists"),
             onOpenChild: (ref) => navigation.navigate("Checklist", { ref }),
             testID: "more-lists",
+          },
+          {
+            key: "shared",
+            label: T.views.shared,
+            icon: <SharedIcon color={c.muted} size={19} />,
+            data: side.shared,
+            onOpen: () => openTab("Shared"),
+            onOpenChild: (ref) => navigation.navigate("SharedList", { ref }),
+            testID: "more-shared",
           },
           hasWaste && {
             key: "waste",
@@ -297,6 +315,8 @@ function RootStackNavigator() {
       <Stack.Screen name="AddItem" component={AddItemScreen} options={sheet} />
       <Stack.Screen name="PasteChecklist" component={PasteChecklistScreen} options={sheet} />
       <Stack.Screen name="NewList" component={NewListScreen} options={sheet} />
+      <Stack.Screen name="SharedLink" component={SharedLinkScreen} options={sheet} />
+      <Stack.Screen name="SharedList" component={SharedListScreen} options={{ title: T.views.shared }} />
       <Stack.Screen name="Checklist" component={ChecklistScreen} options={{ title: T.views.lists }} />
       <Stack.Screen name="DevList" component={DevListScreen} options={{ title: T.views.dev }} />
       <Stack.Screen name="WasteType" component={WasteTypeScreen} options={{ title: T.views.waste }} />

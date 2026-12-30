@@ -347,6 +347,23 @@ export function CodeIcon({ color, size = 14 }: P) {
   );
 }
 
+/** Zwei Personen (geteilte Listen, 4.15): vorne ganz, dahinter angeschnitten. */
+export function SharedIcon({ color, size = 18 }: P) {
+  const b = stroke(size);
+  const person = (left: number, w: number) => (
+    <View style={{ position: "absolute", left, bottom: size * 0.1, alignItems: "center", width: w }}>
+      <View style={{ width: size * 0.34, height: size * 0.34, borderRadius: size * 0.17, borderWidth: b, borderColor: color, marginBottom: size * 0.06 }} />
+      <View style={{ width: w, height: size * 0.32, borderWidth: b, borderBottomWidth: 0, borderColor: color, borderTopLeftRadius: w * 0.5, borderTopRightRadius: w * 0.5 }} />
+    </View>
+  );
+  return (
+    <View style={{ width: size, height: size }}>
+      {person(0, size * 0.62)}
+      <View style={{ position: "absolute", left: size * 0.68, top: 0, width: size * 0.36, height: size, overflow: "hidden" }}>{person(-size * 0.26, size * 0.6)}</View>
+    </View>
+  );
+}
+
 /** Mikrofon (Diktieren, 4.9): Kapsel, Bügel, Fuß. */
 export function MicIcon({ color, size = 16 }: P) {
   const b = stroke(size);

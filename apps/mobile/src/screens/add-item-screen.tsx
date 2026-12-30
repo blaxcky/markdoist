@@ -1,5 +1,5 @@
 // Einträge einer Liste anfügen (4.6): Eingabeblatt der Erfassung ohne Chips. Bleibt nach jedem Eintrag offen;
-// Zurück oder ein Tipp neben das Blatt schließt es. Mit `dev` legt es Einträge einer Programmier-Liste an (4.10):
+// Zurück oder ein Tipp neben das Blatt schließt es. Mit `shared` geht der Eintrag in eine geteilte Liste (4.15). Mit `dev` legt es Einträge einer Programmier-Liste an (4.10):
 // nur Text mit Absätzen, dazu ein Mikrofon, das sofort aufnimmt; Titel und Art schlägt danach die KI vor.
 import { useRef, useState } from "react";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -12,10 +12,11 @@ import { useDictation } from "../dictation/use-dictation";
 import { suggestTitleAuto } from "../dictation/title";
 import { useRepo, useRepoState } from "../repo";
 import { useNotify } from "../notify";
+import { useShared } from "../shared";
 import type { RootStack } from "../navigation";
 
 export function AddItemScreen() {
-  const { ref, dev } = useRoute<RouteProp<RootStack, "AddItem">>().params;
+  const { ref, dev, shared } = useRoute<RouteProp<RootStack, "AddItem">>().params;
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const repo = useRepo();
   const state = useRepoState();
@@ -28,6 +29,8 @@ export function AddItemScreen() {
     textRef.current = typeof next === "function" ? next(textRef.current) : next;
     setTextState(textRef.current);
   };
+  const sharedLists = useShared();
+  const shareId = shared ? state.index.tasks.find((v) => v.task.ref === ref)?.task.fields.shareId : null;
   const list = dev ? devIndex(state.index).lists.find((v) => v.task.ref === ref) : undefined;
 
   /** Programmier-Eintrag aus Text; `label` meldet den Erfolg (Diktat), sonst nur Fehlschläge. */
@@ -60,7 +63,7 @@ export function AddItemScreen() {
     if (!t.trim()) return;
     setText("");
     // Gemeldet wird nur ein Fehlschlag; dann kommt der Text zurück ins Feld.
-    const run: Promise<Outcome> = dev ? addDev(t) : repo.perform(ref, { type: "addItem", text: t }, T.lists.addItem);
+    const run: Promise<Outcome> = dev ? addDev(t) : shareId ? Promise.resolve(sharedLists.list(shareId).add([t])) : repo.perform(ref, { type: "addItem", text: t }, T.lists.addItem);
     void run.then((o) => {
       if (o.status === "ok") return;
       notify(o, T.lists.addItem);

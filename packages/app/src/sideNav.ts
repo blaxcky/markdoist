@@ -1,6 +1,6 @@
 // Bereiche der Seitenleiste (Desktop) und des Blatts „Mehr“ (Android), 4.5:
-// Listen, Müllabfuhr und Programmieren lassen sich aufklappen und zeigen ihre Unterpunkte.
-import { devListProgress, devListsView, listProgress, listsView, wasteView, type Index, type Temporal } from "@markdoist/core";
+// Listen, geteilte Listen, Müllabfuhr und Programmieren lassen sich aufklappen und zeigen ihre Unterpunkte.
+import { devListProgress, devListsView, listProgress, listsView, sharedListsView, wasteView, type Index, type Temporal } from "@markdoist/core";
 import { T } from "./texts";
 
 /** Höchstens so viele Listen je Bereich; alle zeigt ein Klick auf den Bereich selbst */
@@ -25,6 +25,7 @@ export interface SideGroupData {
 
 export interface SideCollections {
   lists: SideGroupData;
+  shared: SideGroupData;
   waste: SideGroupData;
   dev: SideGroupData;
 }
@@ -49,9 +50,10 @@ export function wasteColor(type: string): string {
 
 const count = (n: number) => (n > 0 ? String(n) : null);
 
-/** Unterpunkte der drei Bereiche: Listen und Programmier-Listen zuletzt geänderte zuerst, Abfuhrarten nach nächstem Termin. */
+/** Unterpunkte der Bereiche: Listen und Programmier-Listen zuletzt geänderte zuerst, Abfuhrarten nach nächstem Termin. */
 export function sideCollections(idx: Index, limit = SIDE_LIMIT): SideCollections {
   const lists = listsView(idx);
+  const shared = sharedListsView(idx);
   const dev = devListsView(idx);
   const waste = wasteView(idx);
   return {
@@ -59,6 +61,12 @@ export function sideCollections(idx: Index, limit = SIDE_LIMIT): SideCollections
       total: lists.length,
       summary: count(lists.length),
       kids: lists.slice(0, limit).map((v) => ({ ref: v.task.ref, title: v.task.fields.title, meta: count(listProgress(v).open) })),
+    },
+    // Geteilte Listen sind wenige; alle stehen da.
+    shared: {
+      total: shared.length,
+      summary: count(shared.length),
+      kids: shared.map((v) => ({ ref: v.task.ref, title: v.task.fields.title, meta: count(listProgress(v).open) })),
     },
     dev: {
       total: dev.length,

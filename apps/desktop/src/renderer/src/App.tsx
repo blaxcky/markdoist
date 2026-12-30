@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { captureTask, plannedGroupTitle, sideCollections, startDevWorkAction, T, wasteShiftUpdates, type CaptureDraft, type Outcome, type Repository } from "@markdoist/app";
+import { captureTask, plannedGroupTitle, sideCollections, startDevWorkAction, T, wasteShiftUpdates, type CaptureDraft, type Outcome, type Repository, type SharedLists } from "@markdoist/app";
 import {
   allOpenView,
   DEFAULT_DEV_ITEM_OPTIONS,
@@ -32,7 +32,7 @@ import {
   type TaskView,
 } from "@markdoist/core";
 import { bridge, type Settings } from "./bridge";
-import { clock, createRepository, startClockWatch, useRepoState } from "./repo";
+import { clock, createRepository, createShared, startClockWatch, useRepoState } from "./repo";
 import { TaskRow } from "./components/TaskRow";
 import { useCompletionFlow } from "./completion";
 import { Detail } from "./components/Detail";
@@ -41,6 +41,7 @@ import { Problems } from "./components/Problems";
 import { Trash } from "./components/Trash";
 import { History } from "./components/History";
 import { ListRow, Lists } from "./components/Lists";
+import { Shared } from "./components/Shared";
 import { Dev, DEV_ORPHANS, DevListRow } from "./components/Dev";
 import { emptyHistory, pushLocation, step, type NavHistory, type NavLocation } from "./navHistory";
 import { DateListEditor, WasteDates, WasteHead, WasteImportDialog, WasteOverview } from "./components/Waste";
@@ -68,6 +69,7 @@ import {
   IconPlusCircle,
   IconRefresh,
   IconSearch,
+  IconShared,
   IconSidebar,
   IconTasks,
   IconToday,
@@ -79,13 +81,15 @@ import {
   IconWarning,
 } from "./components/Icons";
 
-type ViewName = "inbox" | "today" | "planned" | "all" | "done" | "lists" | "waste" | "dev" | "problems" | "trash" | "history";
+type ViewName = "inbox" | "today" | "planned" | "all" | "done" | "lists" | "shared" | "waste" | "dev" | "problems" | "trash" | "history";
 type FocusField = "due" | "scheduled" | "priority" | "title" | "note";
 
 interface Toast {
   text: string;
   error?: boolean;
   id: number;
+  /** Knopf „Rückgängig“ an der Meldung (4.15) */
+  undo?: () => void;
   /** blendet gerade aus */
   out?: boolean;
 }
@@ -93,6 +97,7 @@ interface Toast {
 export function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [repo, setRepo] = useState<Repository | null>(null);
+  const [shared, setShared] = useState<SharedLists | null>(null);
 
   useEffect(() => {
     void bridge().settings.get().then(setSettings);
@@ -115,7 +120,9 @@ export function App() {
   useEffect(() => {
     if (!settings?.folder) return;
     const r = createRepository(settings.folder);
+    const s = createShared(r);
     setRepo(r);
+    setShared(s);
     void r.open();
     const offWatch = bridge().onStorageChanged((overflow) => void r.scan({ full: overflow }));
     // Zurückholen des Fensters: nach längerer Pause vollständig abgleichen, sonst schnell (7.1). Der erste Fokus
@@ -128,6 +135,7 @@ export function App() {
       const away = Date.now() - leftAt;
       leftAt = null;
       void r.resume(away);
+      void s.refreshAll();
     });
     const offClock = startClockWatch(r);
     return () => {
@@ -135,12 +143,13 @@ export function App() {
       offFocus();
       window.removeEventListener("blur", onBlur);
       offClock();
+      s.close();
       r.close();
     };
   }, [settings?.folder]);
 
   if (!settings) return null;
-  if (!settings.folder || !repo) {
+  if (!settings.folder || !repo || !shared) {
     return (
       <div className="app">
         <div className="welcome" data-testid="welcome">
@@ -153,10 +162,10 @@ export function App() {
       </div>
     );
   }
-  return <Main key={settings.folder} repo={repo} settings={settings} setSettings={setSettings} />;
+  return <Main key={settings.folder} repo={repo} shared={shared} settings={settings} setSettings={setSettings} />;
 }
 
-function Main({ repo, settings, setSettings }: { repo: Repository; settings: Settings; setSettings(s: Settings): void }) {
+function Main({ repo, shared, settings, setSettings }: { repo: Repository; shared: SharedLists; settings: Settings; setSettings(s: Settings): void }) {
   const state = useRepoState(repo);
   const idx = state.index;
   const tz = clock().timeZone;
@@ -177,6 +186,8 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   /** Sortierung und Filter der Programmier-Übersicht und Sortierung der Einträge (4.8), für die Sitzung */
   const [devOpts, setDevOpts] = useState<ListOptions>(DEFAULT_LIST_OPTIONS);
   const [devItemOpts, setDevItemOpts] = useState<DevItemOptions>(DEFAULT_DEV_ITEM_OPTIONS);
+  /** geöffnete geteilte Liste (4.15) */
+  const [openShared, setOpenShared] = useState<string | null>(null);
   /** geöffnete Abfuhrart in der Ansicht „Müllabfuhr“ (4.7) */
   const [openWaste, setOpenWaste] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -199,6 +210,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   /** „+“ an Listen bzw. Programmieren: Übersicht öffnet mit dem Eingabefeld für eine neue Liste */
   const [addList, setAddList] = useState(false);
   const [addDev, setAddDev] = useState(false);
+  const [addShared, setAddShared] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const [help, setHelp] = useState(false);
   const [dictSettings, setDictSettings] = useState(false);
@@ -230,11 +242,15 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   const notify = useCallback((o: Outcome, label?: string) => {
     // Was im Verlauf landet, braucht keine Bestätigung; ein Hinweis der Aktion erscheint trotzdem (4.4).
     if (o.status === "ok") {
-      if (o.message || o.undoable !== true) setToast({ text: o.message ?? label ?? "Gespeichert", id: Date.now() });
+      if (o.message || o.undoable !== true) setToast({ text: o.message ?? label ?? "Gespeichert", id: Date.now(), ...(o.undo ? { undo: o.undo } : {}) });
     }
     else if (o.status === "blocked" || o.status === "error" || o.status === "conflict")
       setToast({ text: o.message, error: true, id: Date.now() });
   }, []);
+
+  useEffect(() => {
+    shared.onError = (message) => notify({ status: "error", message });
+  }, [shared, notify]);
 
   useEffect(() => {
     if (!toast) return;
@@ -308,11 +324,11 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   /** Aufgabe auswählen und im Detaildialog öffnen, optional mit Fokus auf ein Feld; eine Liste öffnet die Listenansicht */
   const openTask = (ref: string, field?: FocusField) => {
     const f = idx.tasks.find((v) => v.task.ref === ref)?.task.fields;
-    if (f?.isList || f?.isDevList) {
+    if (f?.isList || f?.isSharedList || f?.isDevList) {
       setQuery("");
       setOpen(false);
-      setView(f.isList ? "lists" : "dev");
-      (f.isList ? setOpenList : setOpenDev)(ref);
+      setView(f.isList ? "lists" : f.isSharedList ? "shared" : "dev");
+      (f.isList ? setOpenList : f.isSharedList ? setOpenShared : setOpenDev)(ref);
       return;
     }
     setSelected(ref);
@@ -360,12 +376,13 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
         searchRef.current?.focus();
         return;
       }
-      if (ctrl && ["1", "2", "3", "4", "5", "6", "7", "8"].includes(e.key)) {
+      if (ctrl && ["1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(e.key)) {
         e.preventDefault();
         setOpen(false);
         setQuery("");
-        const next = (["inbox", "today", "planned", "all", "done", "lists", "waste", "dev"] as ViewName[])[Number(e.key) - 1]!;
+        const next = (["inbox", "today", "planned", "all", "done", "lists", "waste", "dev", "shared"] as ViewName[])[Number(e.key) - 1]!;
         if (next === "lists") setOpenList(null);
+        if (next === "shared") setOpenShared(null);
         if (next === "waste") setOpenWaste(null);
         if (next === "dev") setOpenDev(null);
         setView(next);
@@ -389,6 +406,15 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
       // In der Listenansicht wirken keine Aufgabenkürzel; Escape führt zur Übersicht zurück.
       if (view === "lists" && !query && !detailOpen) {
         if (e.key === "Escape" && openList) setOpenList(null);
+        if (e.key === "n" || e.key === "N") {
+          e.preventDefault();
+          setCapture(true);
+        }
+        return;
+      }
+      // Geteilte Listen wie Listen.
+      if (view === "shared" && !query && !detailOpen) {
+        if (e.key === "Escape" && openShared) setOpenShared(null);
         if (e.key === "n" || e.key === "N") {
           e.preventDefault();
           setCapture(true);
@@ -419,7 +445,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
         }
       }
       // Listen in Suchergebnissen: Enter öffnet, Aufgabenaktionen gelten nicht.
-      if ((selectedView?.task.fields.isList || selectedView?.task.fields.isDevList) && !["ArrowDown", "ArrowUp", "j", "k", "Enter", "/", "n", "N"].includes(e.key)) return;
+      if ((selectedView?.task.fields.isList || selectedView?.task.fields.isSharedList || selectedView?.task.fields.isDevList) && !["ArrowDown", "ArrowUp", "j", "k", "Enter", "/", "n", "N"].includes(e.key)) return;
       // Programmier-Einträge (4.8) haben weder Eingang noch Termine oder Priorität.
       if (selectedView?.task.fields.isDevItem && ["e", "E", "d", "D", "s", "S", "p", "P"].includes(e.key)) return;
       const cur = selectedView;
@@ -497,10 +523,11 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
   const viewTitle = query.trim() ? `${T.views.search}: „${query.trim()}“` : T.views[view];
   const activeDisplay = Object.keys(filter).length + (sort !== "default" ? 1 : 0);
   const listsPage = view === "lists" && !query;
+  const sharedPage = view === "shared" && !query;
   const wastePage = view === "waste" && !query;
   const devPage = view === "dev" && !query;
   const wasteTask = wastePage && openWaste ? (idx.tasks.find((v) => v.task.ref === openWaste) ?? null) : null;
-  const listView = !((view === "problems" || view === "trash" || view === "history" || view === "lists" || view === "waste" || view === "dev") && !query);
+  const listView = !((view === "problems" || view === "trash" || view === "history" || view === "lists" || view === "shared" || view === "waste" || view === "dev") && !query);
   const devOverview = devPage && !openDev;
   const devList = devPage && !!openDev;
   // Die Listen-Übersicht und die Programmier-Übersicht teilen das Anzeige-Menü, jede mit eigener Wahl.
@@ -522,6 +549,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
     setQuery("");
     setOpen(false);
     if (name === "lists") setOpenList(child);
+    if (name === "shared") setOpenShared(child);
     if (name === "waste") setOpenWaste(child);
     if (name === "dev") setOpenDev(child);
     setView(name);
@@ -529,7 +557,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
 
   // Maustasten Zurück/Vor (4.5): Verlauf aus Ansicht und darin geöffnetem Unterpunkt. Die übrigen `open*` bleiben
   // beim Ansichtswechsel stehen und zählen darum nur in ihrer eigenen Ansicht.
-  const navChild = view === "lists" ? openList : view === "dev" ? openDev : view === "waste" ? openWaste : null;
+  const navChild = view === "lists" ? openList : view === "shared" ? openShared : view === "dev" ? openDev : view === "waste" ? openWaste : null;
   const pageRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const place = `${view}|${navChild ?? ""}|${query.trim() ? "search" : ""}`;
@@ -723,6 +751,19 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
             add={{ label: T.lists.newList, onClick: () => (goTo("lists"), setAddList(true)) }}
           />
           <SideGroup
+            label={T.views.shared}
+            icon={<IconShared size={20} />}
+            testid="nav-shared"
+            active={view === "shared" && !query}
+            activeRef={openShared}
+            onOpen={() => goTo("shared")}
+            onOpenChild={(ref) => goTo("shared", ref)}
+            data={side.shared}
+            open={sideOpen.shared}
+            onToggle={() => toggleSide("shared")}
+            add={{ label: T.shared.add, onClick: () => (goTo("shared"), setAddShared(true)) }}
+          />
+          <SideGroup
             label={T.views.waste}
             icon={<IconBin size={20} />}
             testid="nav-waste"
@@ -898,7 +939,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
         </header>
         <div className="scroll">
           <div ref={pageRef} className={`page${devPage && openDev ? " page-wide" : ""}`}>
-            {!listsPage && !wastePage && !devPage && <h1 className="page-title">{viewTitle}</h1>}
+            {!listsPage && !sharedPage && !wastePage && !devPage && <h1 className="page-title">{viewTitle}</h1>}
             {listView && (
               <div className="page-count">
                 <IconTasks size={16} />
@@ -938,6 +979,8 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                   setOpen(true);
                 }}
               />
+            ) : sharedPage ? (
+              <Shared repo={repo} shared={shared} idx={idx} openRef={openShared} onOpen={setOpenShared} startAdding={addShared} onStartedAdding={() => setAddShared(false)} onOutcome={notify} />
             ) : devPage ? (
               <Dev
                 repo={repo}
@@ -978,7 +1021,7 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
                         </div>
                       )}
                       {s.items.map((v) =>
-                        v.task.fields.isList ? (
+                        v.task.fields.isList || v.task.fields.isSharedList ? (
                           <ListRow key={v.task.ref} view={v} selected={v.task.ref === selected} onOpen={() => openTask(v.task.ref)} />
                         ) : v.task.fields.isDevList ? (
                           <DevListRow key={v.task.ref} idx={idx} view={v} selected={v.task.ref === selected} onOpen={() => openTask(v.task.ref)} />
@@ -1115,6 +1158,11 @@ function Main({ repo, settings, setSettings }: { repo: Repository; settings: Set
       {toast && (
         <div key={toast.id} className={`toast${toast.error ? " error" : ""}${toast.out ? " out" : ""}`} role="status" data-testid="toast">
           <span>{toast.text}</span>
+          {toast.undo && (
+            <button onClick={() => (toast.undo!(), setToast(null))} data-testid="toast-undo">
+              {T.actions.undo}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1134,7 +1182,7 @@ const SHORTCUTS: [string, string][] = [
   ["P", "Priorität setzen"],
   ["Entf", "Löschen"],
   ["Ctrl+Z", "Rückgängig"],
-  ["Ctrl+1 … 8", "Eingang, Heute, Geplant, Alle offenen, Erledigt, Listen, Müllabfuhr, Programmieren"],
+  ["Ctrl+1 … 9", "Eingang, Heute, Geplant, Alle offenen, Erledigt, Listen, Müllabfuhr, Programmieren, Geteilt"],
   ["F5", "Neu einlesen"],
   ["Maustasten Zurück / Vor", "Vorige / nächste Ansicht, Liste oder Unterliste"],
   ["Ctrl + / Ctrl − / Ctrl+0", "Ansicht größer, kleiner, Normalgröße"],

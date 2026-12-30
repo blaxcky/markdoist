@@ -117,6 +117,7 @@ export function ChecklistScreen() {
     return (
     <ItemRow
       key={r.key}
+      id={r.key}
       item={item}
       first={r.first}
       last={r.last}
@@ -238,7 +239,9 @@ export function ChecklistScreen() {
   );
 }
 
-function ItemRow({
+/** Zeile eines Eintrags; auch für geteilte Listen (4.15), dort ohne Griff. */
+export function ItemRow({
+  id,
   item,
   first,
   last,
@@ -254,7 +257,9 @@ function ItemRow({
   onEndEdit,
   onDrop,
 }: {
-  item: Checkbox;
+  /** fester Schlüssel der Zeile */
+  id: string;
+  item: Pick<Checkbox, "text" | "checked" | "depth">;
   first: boolean;
   last: boolean;
   readOnly: boolean;
@@ -263,14 +268,15 @@ function ItemRow({
   phase?: CompletionPhase;
   /** Nach dem Abhaken: Zeile gleitet an ihre neue Stelle bzw. blendet im eingeklappten Bereich aus. */
   collapsing: boolean;
-  onLayout(y: number, h: number): void;
+  onLayout?(y: number, h: number): void;
   onToggle(): void;
   onStartEdit(): void;
   onMenu(): void;
   onEndEdit(text: string): void;
-  onDrop(dy: number): void;
+  onDrop?(dy: number): void;
 }) {
   const c = useTheme();
+  const drop = (dy: number) => onDrop?.(dy);
   const [text, setText] = useState(item.text);
   useEffect(() => setText(item.text), [item.text]);
   const dy = useSharedValue(0);
@@ -290,7 +296,7 @@ function ItemRow({
     },
     onDeactivate: (e) => {
       "worklet";
-      scheduleOnRN(onDrop, e.translationY);
+      scheduleOnRN(drop, e.translationY);
     },
     onFinalize: () => {
       "worklet";
@@ -310,7 +316,7 @@ function ItemRow({
     <Animated.View
       layout={collapsing ? COLLAPSE : undefined}
       exiting={collapsing ? FADE_OUT : undefined}
-      onLayout={(e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
+      onLayout={(e) => onLayout?.(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
       style={[{ marginHorizontal: 8, marginBottom: last ? 0 : 2, flexDirection: "row", alignItems: "center", backgroundColor: c.surface, ...radius }, style]}
       testID={`item-${item.text}`}
     >
@@ -322,7 +328,7 @@ function ItemRow({
         testID={`check-${item.text}`}
         style={{ paddingLeft: 16 + item.depth * 24, paddingRight: 14, paddingVertical: 12 }}
       >
-        <CheckCircle checked={checked} phase={phase} id={`${item.line}:${item.text}`} />
+        <CheckCircle checked={checked} phase={phase} id={id} />
       </Pressable>
       {editing ? (
         <TextInput

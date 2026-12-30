@@ -2666,6 +2666,26 @@ button.strip-day:hover:not(:disabled) .strip-dot {
 .chevron-closed {
   transform: rotate(-90deg);
 }
+/* Geteilte Listen (4.15) */
+.live-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+.live-state::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2e9d5b;
+}
+.live-state.off::before {
+  background: var(--fg-faint);
+}
+.share-section {
+  margin-top: 20px;
+}
 
 /* ---------- Müllabfuhr (4.7) ---------- */
 .waste-head {

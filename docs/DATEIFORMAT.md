@@ -38,7 +38,8 @@ Reihenfolge beim Neuanlegen: `id`, `format_version`, `title`, `status`, `priorit
 | `dateCreated` | Zeitstempel | Erstellung | unbekannt (Sortierung nach mtime) |
 | `dateModified` | Zeitstempel | letzte Änderung durch die App | unbekannt |
 | `completedDate` | Zeitstempel | Abschluss bzw. Serienende | `dateModified`, sonst mtime |
-| `kind` | `list` \| `dev-list` \| `dev-item` | einfache Abhakliste (siehe „Listen“), Programmier-Liste bzw. deren Eintrag (siehe „Programmieren“) statt Aufgabe | Aufgabe; ein anderer Wert bleibt erhalten und wird ignoriert |
+| `kind` | `list` \| `shared-list` \| `dev-list` \| `dev-item` | einfache Abhakliste (siehe „Listen“), Programmier-Liste bzw. deren Eintrag (siehe „Programmieren“) statt Aufgabe | Aufgabe; ein anderer Wert bleibt erhalten und wird ignoriert |
+| `share_url` | Link | bei `kind: shared-list`: Adresse der Liste im Web (siehe „Geteilte Listen“) | fehlt oder unbrauchbar: Liste lässt sich nicht abgleichen |
 | `dev_list` | ULID | bei `kind: dev-item`: ID der Programmier-Liste | fehlt oder unbekannt: Eintrag steht unter „Ohne Liste“ |
 | `dev_type` | `bug` \| `feature` \| `idea` | bei `kind: dev-item`: Art (Bug, Feature, Idee) | fehlt oder unbekannt: keine Art; ein unbekannter Wert bleibt erhalten |
 | `title_pending` | `true` | bei `kind: dev-item`: Titel ist vorläufig (erste Wörter der Notiz) und wird durch den KI-Vorschlag ersetzt | fehlt: Titel ist endgültig; ändern ihn Hand oder KI, verschwindet das Feld |
@@ -67,6 +68,30 @@ dateModified: 2026-10-26T23:12:41+01:00
 ---
 - [ ] Milch
 - [x] Brot
+```
+
+## Geteilte Listen
+
+Eine Datei mit `kind: shared-list` ist das Abbild einer Liste auf der Webseite [share-list](https://github.com/blaxcky/share-list). **Das Original steht im Web.** Markdoist schreibt den Stand von dort in Titel und Body und ersetzt dabei alles, was dort steht. Wer in der Datei etwas ändert, ändert die Liste im Web nicht; die Änderung geht beim nächsten Abgleich verloren. Einträge ohne Abschnitt stehen zuerst, danach je Abschnitt eine Überschrift. `dateModified` bleibt beim Abgleich unverändert, damit gleicher Stand auf jedem Gerät dieselbe Datei ergibt.
+
+```markdown
+---
+id: 01MB3EMJT13MREJ37EACFD1BRM
+format_version: 1
+title: Wocheneinkauf
+kind: shared-list
+share_url: https://blaxcky.github.io/share-list/#482915730264
+status: open
+inbox: false
+dateCreated: 2026-12-30T13:26:13+01:00
+dateModified: 2026-12-30T13:26:13+01:00
+---
+- [x] Milch
+- [ ] Brot
+
+## Obst
+
+- [ ] Äpfel
 ```
 
 ## Programmieren
